@@ -4,15 +4,18 @@ const $ = (id) => document.getElementById(id), g = $('c').getContext('2d');
 const CITY = [[25.08, 121.23, '台灣'], [22.57, 120.35, '高雄'], [1.36, 103.99, '新加坡'], [2.74, 101.71, '吉隆坡'], [-8.75, 115.17, '峇里島'], [13.69, 100.75, '曼谷'], [18.77, 98.96, '清邁'], [35.55, 139.78, '東京'], [35.76, 140.39, '東京'], [34.43, 135.24, '大阪'], [33.59, 130.45, '福岡'], [26.2, 127.65, '沖繩'], [42.78, 141.69, '札幌'], [37.46, 126.44, '首爾'], [35.18, 128.94, '釜山'], [22.31, 113.92, '香港'], [22.15, 113.59, '澳門'], [31.14, 121.8, '上海'], [40.07, 116.6, '北京'], [10.82, 106.65, '胡志明市'], [21.22, 105.8, '河內'], [16.04, 108.2, '峴港'], [14.51, 121.02, '馬尼拉'], [8.11, 98.31, '普吉島'], [25.25, 55.36, '杜拜'], [51.47, -0.45, '倫敦'], [49.01, 2.55, '巴黎'], [50.04, 8.56, '法蘭克福'], [33.94, -118.41, '洛杉磯'], [37.62, -122.38, '舊金山'], [40.64, -73.78, '紐約'], [-33.95, 151.18, '雪梨']];
 const rad = Math.PI / 180;
 const km = (a, b) => 12742 * Math.asin(Math.sqrt(Math.sin((b[0] - a[0]) * rad / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin((b[1] - a[1]) * rad / 2) ** 2));
+// 目前語言的名稱：內建城市和機場清單
+const cname = c => lang === 'en' ? EN_CITY[c[2]] || c[2] : c[2];
+const pname = a => lang === 'en' ? a[6] : a[4] || a[6];
 // 內建城市優先（120 km 內），其他用機場清單；清單載不到才顯示座標
 const cityName = (p) => {
-    const c = CITY.map((c) => [km(p, c), c[2]]).sort((a, b) => a[0] - b[0])[0];
+    const c = CITY.map((c) => [km(p, c), cname(c)]).sort((a, b) => a[0] - b[0])[0];
     if (c[0] < 120)
         return c[1];
     // 就在機場旁用該機場；稍有偏差時選 40 km 內最知名的；再不然取最近的
     let best = null, known = null;
     for (const a of ports) {
-        const d = km(p, [a[1], a[2]]), hit = [d, a[4] || a[6]];
+        const d = km(p, [a[1], a[2]]), hit = [d, pname(a)];
         if (!best || d < best[0])
             best = hit;
         if (!known && d < 40)
@@ -21,18 +24,18 @@ const cityName = (p) => {
     if (!best)
         return p[0].toFixed(1) + ', ' + p[1].toFixed(1);
     const use = best[0] < 5 ? best : known || best;
-    return use[0] > 150 ? `${use[1]}附近` : use[1];
+    return use[0] > 150 ? t('{0}附近', use[1]) : use[1];
 };
 const pt = s => (typeof s == 'string' ? s : s.latLng).replace(/°|geo:/g, '').split(',').map(Number);
 let data;
 const isFlight = s => /^flying$/i.test(s.activity?.topCandidate?.type);
 // 年份選單：列出有飛行的年份和今年，預設選最近有飛行的那年
-function fillYears() {
+function fillYears(keep) {
     const count = new Map([[String(new Date().getFullYear()), 0]]);
     data.filter(isFlight).forEach(s => { const y = s.startTime.slice(0, 4); count.set(y, (count.get(y) || 0) + 1); });
     const years = [...count.keys()].sort().reverse();
-    $('year').replaceChildren(...years.map(y => el('option', { value: y, textContent: `${y}（${count.get(y)} 段）` })));
-    $('year').value = years.find(y => count.get(y)) || years[0];
+    $('year').replaceChildren(...years.map(y => el('option', { value: y, textContent: t('{0}（{1} 段）', y, count.get(y)) })));
+    $('year').value = keep || years.find(y => count.get(y)) || years[0];
 }
 function flights(year) {
     return data.filter(s => isFlight(s) && s.startTime.startsWith(year))
@@ -57,7 +60,7 @@ function refresh() {
         trips.set(year, flights(year).map(f => ({ ...f, a: cityName(f.from), b: cityName(f.to) })));
     all = trips.get(year);
     render();
-    $('msg').textContent = all.length ? `${year} 年有 ${all.length} 段飛行` : `${year} 年沒有飛行紀錄，可以到「行程設定」按 + 新增`;
+    say('msg', all.length ? '{0} 年有 {1} 段飛行' : '{0} 年沒有飛行紀錄，可以到「行程設定」按 + 新增', year, all.length);
     prefetch();
 }
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -67,25 +70,25 @@ function render() {
     $('sort').hidden = all.length < 2;
 }
 function row(f) {
-    const on = el('input', { type: 'checkbox', checked: !f.off, ariaLabel: '放進影片' });
+    const on = el('input', { type: 'checkbox', checked: !f.off, ariaLabel: t('放進影片') });
     on.onchange = () => f.off = !on.checked;
     const box = el('div', { className: 'leg' });
     if (f.added) {
-        const del = el('button', { type: 'button', className: 'del', textContent: '✕', ariaLabel: '刪除這段行程' });
+        const del = el('button', { type: 'button', className: 'del', textContent: '✕', ariaLabel: t('刪除這段行程') });
         del.onclick = () => { all.splice(all.indexOf(f), 1); render(); prefetch(); $('add').focus(); };
-        box.append(el('div', { className: 'info' }, on, dateInput(f), del, place(f, 'from', 'a', '出發地'), '→', place(f, 'to', 'b', '目的地')));
+        box.append(el('div', { className: 'info' }, on, dateInput(f), del, place(f, 'from', 'a', t('出發地')), '→', place(f, 'to', 'b', t('目的地'))));
     }
     else {
         // 只改這一格的名稱，不影響其他行程
         const name = (k, label) => { const n = el('input', { className: 'name', value: f[k], ariaLabel: label }); n.oninput = () => f[k] = n.value; return n; };
-        box.append(el('div', { className: 'info' }, el('label', {}, on, `${f.month}/${f.day}`), name('a', '出發地名稱'), '→', name('b', '目的地名稱')));
+        box.append(el('div', { className: 'info' }, el('label', {}, on, `${f.month}/${f.day}`), name('a', t('出發地名稱')), '→', name('b', t('目的地名稱'))));
     }
     box.append(grip(f, box));
     return box;
 }
 function dateInput(f) {
     const two = n => String(n).padStart(2, '0'), y = $('year').value;
-    const d = el('input', { type: 'date', ariaLabel: '日期', min: `${y}-01-01`, max: `${y}-12-31`, value: `${y}-${two(f.month)}-${two(f.day)}` });
+    const d = el('input', { type: 'date', ariaLabel: t('日期'), min: `${y}-01-01`, max: `${y}-12-31`, value: `${y}-${two(f.month)}-${two(f.day)}` });
     d.onchange = () => { if (d.value)
         [, f.month, f.day] = d.value.split('-').map(Number); };
     return d;
@@ -96,18 +99,18 @@ let portsReady;
 // 載不到時仍可用內建城市和座標，下次上傳檔案再重試
 const loadPorts = () => portsReady ??= fetch('airports.json', { signal: AbortSignal.timeout?.(10000) }).then(r => r.json()).then(j => { ports = j; }).catch(() => { portsReady = null; });
 loadPorts();
-const country = (() => { try {
-    const d = new Intl.DisplayNames('zh-TW', { type: 'region' });
-    return c => d.of(c) || c;
+const regions = Object.fromEntries([['zh', 'zh-TW'], ['en', 'en']].map(([k, l]) => { try {
+    return [k, new Intl.DisplayNames(l, { type: 'region' })];
 }
 catch {
-    return c => c;
-} })();
+    return [k, { of: c => c }];
+} }));
+const country = (c, l = lang) => regions[l].of(c) || c;
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/臺/g, '台').trim();
 // 依輸入文字找地點：行程裡的地點和內建城市優先，再來是全球機場；也接受「名稱 緯度,經度」
 function findPlaces(text) {
     const q = norm(text), out = [];
-    const near = [...all.flatMap(x => [[x.a, x.from], [x.b, x.to]]), ...CITY.map(c => [c[2], [c[0], c[1]]])].filter(([n, p]) => n && p);
+    const near = [...all.flatMap(x => [[x.a, x.from], [x.b, x.to]]), ...CITY.map(c => [cname(c), [c[0], c[1]], c[2], EN_CITY[c[2]]])].filter(([n, p]) => n && p);
     const add = (name, p, note = '') => { if (!out.some(o => o.name === name && km(o.p, p) < 80))
         out.push({ name, p, note }); };
     if (!q) {
@@ -116,12 +119,13 @@ function findPlaces(text) {
     }
     const xy = text.match(/^(.*?)[\s(（]*(-?\d+(?:\.\d+)?)°?\s*[,，]\s*(-?\d+(?:\.\d+)?)°?[)）\s]*$/);
     if (xy && Math.abs(xy[2]) <= 85 && Math.abs(xy[3]) <= 180)
-        add(xy[1].trim() || cityName([+xy[2], +xy[3]]), [+xy[2], +xy[3]], '使用這個座標');
+        add(xy[1].trim() || cityName([+xy[2], +xy[3]]), [+xy[2], +xy[3]], t('使用這個座標'));
     const rank = keys => Math.min(...keys.filter(Boolean).map(norm).map(k => k === q ? 0 : k.startsWith(q) ? 1 : k.includes(q) ? 2 : 9));
-    const hits = near.map(([n, p]) => [rank([n]), n, p]);
-    ports.forEach(([code, la, lo, cc, zh, port, en]) => {
-        const r = norm(code) === q ? -1 : Math.min(rank([zh, en]), rank([country(cc)]) + 1, rank([port]) + 1);
-        hits.push([r, zh || en, [la, lo], [country(cc), port || en, code].join(' ')]);
+    const hits = near.map(([n, p, ...also]) => [rank([n, ...also]), n, p]);
+    ports.forEach(a => {
+        const [code, la, lo, cc, zh, port, en, town] = a;
+        const r = norm(code) === q ? -1 : Math.min(rank([zh, en, town]), rank([country(cc, 'zh'), country(cc, 'en')]) + 1, rank([port]) + 1);
+        hits.push([r, pname(a), [la, lo], [country(cc), lang === 'en' ? town : port || en, code].filter(Boolean).join(' ')]);
     });
     hits.filter(h => h[0] < 9).sort((x, y) => x[0] - y[0]).some(([, n, p, note]) => { add(n, p, note); return out.length >= 30; });
     return out;
@@ -130,7 +134,7 @@ function findPlaces(text) {
 let boxes = 0;
 function place(f, at, name, label) {
     const id = `opts${++boxes}`, list = el('ul', { id, role: 'listbox', hidden: true });
-    const n = el('input', { value: f[name], placeholder: label, autocomplete: 'off', role: 'combobox', ariaLabel: `${label}，可輸入城市、國家或機場代碼`, ariaExpanded: 'false' });
+    const n = el('input', { value: f[name], placeholder: label, autocomplete: 'off', role: 'combobox', ariaLabel: t('{0}，可輸入城市、國家或機場代碼', label), ariaExpanded: 'false' });
     n.setAttribute('aria-controls', id);
     let opts = [], on = 0;
     const mark = i => {
@@ -146,14 +150,14 @@ function place(f, at, name, label) {
         opts = findPlaces(typed ? text : '');
         // 已經有位置時，可以只改顯示的名稱
         if (typed && f[at] && !opts.some(o => o.name === text))
-            opts.push({ name: text, p: f[at], note: `只改名稱，位置仍是${f[name]}` });
+            opts.push({ name: text, p: f[at], note: t('只改名稱，位置仍是{0}', f[name]) });
         list.replaceChildren(...opts.map((o, i) => {
             const li = el('li', { id: `${id}-${i}`, role: 'option' }, o.name, el('small', { textContent: o.note }));
             li.onclick = () => pick(o);
             return li;
         }));
         if (!opts.length)
-            list.append(el('li', { className: 'none', textContent: '找不到，試試英文、機場代碼，或「名稱 緯度,經度」' }));
+            list.append(el('li', { className: 'none', textContent: t('找不到，試試英文、機場代碼，或「名稱 緯度,經度」') }));
         list.hidden = false;
         n.ariaExpanded = 'true';
         mark(0);
@@ -202,7 +206,7 @@ function place(f, at, name, label) {
             f[at] = null;
             f[name] = n.value = text;
             n.ariaInvalid = 'true';
-            $('msg').textContent = `找不到「${text}」，這段先不會放進影片`;
+            say('msg', '找不到「{0}」，這段先不會放進影片', text);
             prefetch();
         }
         close();
@@ -213,7 +217,7 @@ function place(f, at, name, label) {
 }
 // 四個小點：拖曳換順序，鍵盤可用上下鍵
 function grip(f, box) {
-    const b = el('button', { type: 'button', className: 'grip', ariaLabel: '拖曳或按上下鍵調整順序' }, el('i'), el('i'), el('i'), el('i'));
+    const b = el('button', { type: 'button', className: 'grip', ariaLabel: t('拖曳或按上下鍵調整順序') }, el('i'), el('i'), el('i'), el('i'));
     const list = $('list'), mid = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
     let y = null;
     // 只搬動旁邊的項目，被拖的那項留在原位，手指才不會脫離
@@ -280,7 +284,38 @@ $('add').onclick = () => {
     if (!f.to)
         $('list').lastElementChild.querySelector('.place:last-child input').focus();
 };
-CITY.filter((c, i) => CITY.findIndex(x => x[2] === c[2]) === i).forEach(c => { const o = document.createElement('option'); o.value = c[0] + ',' + c[1]; o.textContent = String(c[2]); $('home').append(o); });
+CITY.filter((c, i) => CITY.findIndex(x => x[2] === c[2]) === i).forEach(c => { const o = el('option', { value: c[0] + ',' + c[1], textContent: cname(c) }); o.city = c; $('home').append(o); });
+// 切換語言：自動帶入的地名一起換，自己改過的名稱保留
+function setLang(next) {
+    const title = t('我飛去了哪裡？'), spots = [...CITY.map(c => [c, c, cname]), ...ports.map(a => [[a[1], a[2]], a, pname])].map(([p, x, f]) => ({ p, now: f(x), to: () => f(x) }));
+    const named = new Map();
+    spots.forEach(o => named.has(o.now) ? named.get(o.now).push(o) : named.set(o.now, [o]));
+    const nearby = t('{0}附近', '\n').split('\n'), swaps = [];
+    new Set([...trips.values()].flat()).forEach(f => [['a', f.from], ['b', f.to]].forEach(([k, p]) => {
+        const name = f[k], far = name.length > nearby.join('').length && name.startsWith(nearby[0]) && name.endsWith(nearby[1]);
+        const base = far ? name.slice(nearby[0].length, name.length - nearby[1].length) : name;
+        const hit = p && named.get(base)?.reduce((x, y) => km(p, y.p) < km(p, x.p) ? y : x);
+        if (hit)
+            swaps.push(() => f[k] = far ? t('{0}附近', hit.to()) : hit.to());
+    }));
+    lang = next;
+    try {
+        localStorage.setItem('lang', lang);
+    }
+    catch { }
+    swaps.forEach(f => f());
+    if ($('title').value === title)
+        $('title').value = t('我飛去了哪裡？');
+    [...$('home').options].forEach(o => o.textContent = cname(o.city));
+    showLang();
+    if (data) {
+        fillYears($('year').value);
+        render();
+    }
+}
+$('title').value = t('我飛去了哪裡？');
+showLang();
+$('lang').onclick = () => setLang(lang === 'en' ? 'zh' : 'en');
 // 像素飛機左右來回，每趟速度隨機
 const jet = document.querySelector('.sky svg');
 function cruise(back) {
@@ -326,15 +361,15 @@ $('file').onchange = async (e) => {
         data = null;
         document.querySelectorAll('details:not(.help)').forEach(d => d.hidden = true);
         $('go').disabled = $('pre').disabled = true;
-        $('msg').textContent = '讀不懂這個檔案，請選時間軸匯出的 JSON';
+        say('msg', '讀不懂這個檔案，請選時間軸匯出的 JSON');
     }
 };
 // 世界座標：x = 經度，y = -緯度
-function progress(p, label) {
+function progress(p, ...label) {
     $('prog').hidden = false;
     $('fill').style.width = Math.round(p * 100) + '%';
     $('bar').ariaValueNow = Math.round(p * 100);
-    $('eta').textContent = label;
+    say('eta', ...label);
 }
 function legs() {
     const list = all.filter(f => !f.off && f.from && f.to);
@@ -554,11 +589,11 @@ function draw(L, s, sec) {
         plane(px, py, Math.atan2(b[1] - a[1], b[0] - a[0]));
     }
     let top = H * .08;
-    top += text(`${$('year').value} 年`, W / 2, top, 68 * k);
+    top += text(t('{0} 年', $('year').value), W / 2, top, 68 * k);
     top += text($('title').value, W / 2, top, 68 * k);
     if ($('dist').checked)
-        text(`累計 ${Math.round(total).toLocaleString()} km`, W / 2, top + 8 * k, 48 * k, '#fcee0a');
-    text(s.done ? `共飛了 ${L.length} 段` : `${l.month}/${l.day}　${l.a} → ${l.b}`, W / 2, H * .85, 58 * k);
+        text(t('累計 {0} km', Math.round(total).toLocaleString()), W / 2, top + 8 * k, 48 * k, '#fcee0a');
+    text(s.done ? t('共飛了 {0} 段', L.length) : `${l.month}/${l.day}　${l.a} → ${l.b}`, W / 2, H * .85, 58 * k);
     g.font = `${17 * k}px sans-serif`;
     g.textAlign = 'center';
     g.fillStyle = '#fff';
@@ -568,21 +603,21 @@ const toBottom = () => requestAnimationFrame(() => window.scrollTo?.({ top: docu
 // 分享結果顯示在按鈕下方；系統沒反應或失敗時，引導改用下載
 let sharing = false;
 async function shareVideo(video) {
-    const say = t => { $('shareMsg').textContent = t; $('shareMsg').scrollIntoView({ block: 'nearest' }); };
+    const tell = (...m) => { say('shareMsg', ...m); $('shareMsg').scrollIntoView({ block: 'nearest' }); };
     const stuck = '沒看到分享選單？這個瀏覽器可能不支援，請改用「下載影片」，再從相簿或檔案分享';
     if (sharing)
-        return say(stuck);
+        return tell(stuck);
     sharing = true;
-    say('正在開啟分享選單…');
-    const t0 = performance.now(), slow = setTimeout(() => say(stuck), 4000);
+    tell('正在開啟分享選單…');
+    const t0 = performance.now(), slow = setTimeout(() => tell(stuck), 4000);
     try {
         await navigator.share({ files: [video] });
-        say('');
+        tell('');
     }
     catch (e) {
         // 一瞬間就「取消」代表選單根本沒打開，不是使用者按的
         const cancelled = e.name === 'AbortError' && performance.now() - t0 > 500;
-        say(cancelled ? '' : `無法分享（${e.name}），請改用「下載影片」，再從相簿或檔案分享`);
+        tell(cancelled ? '' : '無法分享（{0}），請改用「下載影片」，再從相簿或檔案分享', e.name);
     }
     clearTimeout(slow);
     sharing = false;
@@ -594,14 +629,14 @@ async function run(record) {
     $('c').height = H;
     const L = legs();
     if (!L.length)
-        return $('msg').textContent = '請至少勾選一段航程，並選好目的地';
+        return say('msg', '請至少勾選一段航程，並選好目的地');
     if (record && !window.MediaRecorder)
-        return $('msg').textContent = '這個瀏覽器不能錄影，請用 Chrome 或 Safari';
+        return say('msg', '這個瀏覽器不能錄影，請用 Chrome 或 Safari');
     $('go').disabled = $('pre').disabled = true;
-    busy = true;
+    busy = $('lang').disabled = true; // 錄製中不能切換語言，影片文字才會一致
     round++; // 停止背景預抓，下載中的圖磚會沿用
     $('dl').hidden = $('share').hidden = true;
-    $('shareMsg').textContent = '';
+    say('shareMsg', '');
     // 錄製時收起所有設定，結束後再顯示
     const menus = document.querySelectorAll('details');
     if (record)
@@ -620,12 +655,12 @@ async function run(record) {
         }
         const end = record ? T.total : Math.min(5, T.total);
         const q = tileUrls(T, end);
-        $('msg').textContent = '載入地圖中';
-        await loadAll(q, n => progress(n / q.length, `地圖 ${n}/${q.length}，接著${record ? '錄影' : '預覽'}約 ${Math.ceil(end)} 秒`));
+        say('msg', '載入地圖中');
+        await loadAll(q, n => progress(n / q.length, record ? '地圖 {0}/{1}，接著錄影約 {2} 秒' : '地圖 {0}/{1}，接著預覽約 {2} 秒', n, q.length, Math.ceil(end)));
         const missing = q.filter(u => !tiles.has(u)).length;
         await marble.decode();
-        await document.fonts.load('40px Cubic', document.body.innerText + $('title').value + L.map(l => l.a + l.b).join('') + '年累計共飛了段');
-        $('msg').textContent = (record ? '錄製中，請停留在這個畫面' : '預覽中') + (missing ? `（${missing} 張地圖沒載到，部分會較模糊）` : '');
+        await document.fonts.load('40px Cubic', document.body.innerText + $('title').value + L.map(l => l.a + l.b).join('') + t('{0} 年', '') + t('累計 {0} km', '') + t('共飛了 {0} 段', ''));
+        say('msg', (record ? '錄製中，請停留在這個畫面' : '預覽中') + (missing ? '（{0} 張地圖沒載到，部分會較模糊）' : ''), missing);
         draw(L, T.at(0), 0);
         toBottom();
         let rec, type, parts = [];
@@ -648,7 +683,7 @@ async function run(record) {
             const sec = Math.max(0, (now - t0) / 1000);
             draw(L, T.at(Math.min(sec, end)), sec);
             const p = Math.min(1, sec / end);
-            progress(p, `${Math.floor(p * 100)}%　剩下約 ${Math.max(0, Math.ceil(end - sec))} 秒`);
+            progress(p, '{0}%　剩下約 {1} 秒', Math.floor(p * 100), Math.max(0, Math.ceil(end - sec)));
             sec < end ? requestAnimationFrame(frame) : done();
         })(t0));
         if (rec) {
@@ -661,14 +696,14 @@ async function run(record) {
             $('share').hidden = !navigator.canShare?.({ files: [video] });
             $('share').onclick = () => shareVideo(video);
         }
-        $('msg').textContent = record ? '完成' : '預覽結束';
+        say('msg', record ? '完成' : '預覽結束');
         progress(1, '100%');
     }
     catch (e) {
-        $('msg').textContent = '製作失敗：' + e.message;
+        say('msg', '製作失敗：{0}', e.message);
     }
     ac?.close();
-    busy = false;
+    busy = $('lang').disabled = false;
     prefetch();
     menus.forEach(d => d.hidden = false);
     if (record)
