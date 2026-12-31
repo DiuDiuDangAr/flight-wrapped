@@ -4,7 +4,25 @@ const $ = (id) => document.getElementById(id), g = $('c').getContext('2d');
 const CITY = [[25.08, 121.23, '台灣'], [22.57, 120.35, '高雄'], [1.36, 103.99, '新加坡'], [2.74, 101.71, '吉隆坡'], [-8.75, 115.17, '峇里島'], [13.69, 100.75, '曼谷'], [18.77, 98.96, '清邁'], [35.55, 139.78, '東京'], [35.76, 140.39, '東京'], [34.43, 135.24, '大阪'], [33.59, 130.45, '福岡'], [26.2, 127.65, '沖繩'], [42.78, 141.69, '札幌'], [37.46, 126.44, '首爾'], [35.18, 128.94, '釜山'], [22.31, 113.92, '香港'], [22.15, 113.59, '澳門'], [31.14, 121.8, '上海'], [40.07, 116.6, '北京'], [10.82, 106.65, '胡志明市'], [21.22, 105.8, '河內'], [16.04, 108.2, '峴港'], [14.51, 121.02, '馬尼拉'], [8.11, 98.31, '普吉島'], [25.25, 55.36, '杜拜'], [51.47, -0.45, '倫敦'], [49.01, 2.55, '巴黎'], [50.04, 8.56, '法蘭克福'], [33.94, -118.41, '洛杉磯'], [37.62, -122.38, '舊金山'], [40.64, -73.78, '紐約'], [-33.95, 151.18, '雪梨']];
 const rad = Math.PI / 180;
 const km = (a, b) => 12742 * Math.asin(Math.sqrt(Math.sin((b[0] - a[0]) * rad / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin((b[1] - a[1]) * rad / 2) ** 2));
-const cityName = (p) => { const c = CITY.map((c) => [km(p, c), c[2]]).sort((a, b) => a[0] - b[0])[0]; return c[0] < 120 ? c[1] : p[0].toFixed(1) + ', ' + p[1].toFixed(1); };
+// 內建城市優先（120 km 內），其他用機場清單；清單載不到才顯示座標
+const cityName = (p) => {
+    const c = CITY.map((c) => [km(p, c), c[2]]).sort((a, b) => a[0] - b[0])[0];
+    if (c[0] < 120)
+        return c[1];
+    // 就在機場旁用該機場；稍有偏差時選 40 km 內最知名的；再不然取最近的
+    let best = null, known = null;
+    for (const a of ports) {
+        const d = km(p, [a[1], a[2]]), hit = [d, a[4] || a[6]];
+        if (!best || d < best[0])
+            best = hit;
+        if (!known && d < 40)
+            known = hit;
+    }
+    if (!best)
+        return p[0].toFixed(1) + ', ' + p[1].toFixed(1);
+    const use = best[0] < 5 ? best : known || best;
+    return use[0] > 150 ? `${use[1]}附近` : use[1];
+};
 const pt = s => (typeof s == 'string' ? s : s.latLng).replace(/°|geo:/g, '').split(',').map(Number);
 let data;
 const isFlight = s => /^flying$/i.test(s.activity?.topCandidate?.type);
@@ -74,11 +92,10 @@ function dateInput(f) {
 }
 // 全球機場清單：[代碼, 緯度, 經度, 國碼, 城市, 機場, 英文城市]，大機場在前（依知名度）
 let ports = [];
-const loadPorts = async () => { try {
-    if (!ports.length)
-        ports = await (await fetch('airports.json')).json();
-}
-catch { } }; // 載不到時仍可用內建城市和座標
+let portsReady;
+// 載不到時仍可用內建城市和座標，下次上傳檔案再重試
+const loadPorts = () => portsReady ??= fetch('airports.json', { signal: AbortSignal.timeout?.(10000) }).then(r => r.json()).then(j => { ports = j; }).catch(() => { portsReady = null; });
+loadPorts();
 const country = (() => { try {
     const d = new Intl.DisplayNames('zh-TW', { type: 'region' });
     return c => d.of(c) || c;
@@ -99,7 +116,7 @@ function findPlaces(text) {
     }
     const xy = text.match(/^(.*?)[\s(（]*(-?\d+(?:\.\d+)?)°?\s*[,，]\s*(-?\d+(?:\.\d+)?)°?[)）\s]*$/);
     if (xy && Math.abs(xy[2]) <= 85 && Math.abs(xy[3]) <= 180)
-        add(xy[1].trim() || `${(+xy[2]).toFixed(1)}, ${(+xy[3]).toFixed(1)}`, [+xy[2], +xy[3]], '使用這個座標');
+        add(xy[1].trim() || cityName([+xy[2], +xy[3]]), [+xy[2], +xy[3]], '使用這個座標');
     const rank = keys => Math.min(...keys.filter(Boolean).map(norm).map(k => k === q ? 0 : k.startsWith(q) ? 1 : k.includes(q) ? 2 : 9));
     const hits = near.map(([n, p]) => [rank([n]), n, p]);
     ports.forEach(([code, la, lo, cc, zh, port, en]) => {
@@ -298,7 +315,7 @@ $('file').onchange = async (e) => {
         if (!Array.isArray(data))
             throw 0;
         trips.clear();
-        loadPorts();
+        await loadPorts();
         fillYears();
         refresh();
         document.body.classList.add('loaded');
@@ -548,6 +565,28 @@ function draw(L, s, sec) {
     g.fillText('Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)', W / 2, H - 6, W - 20);
 }
 const toBottom = () => requestAnimationFrame(() => window.scrollTo?.({ top: document.documentElement.scrollHeight, behavior: 'smooth' }));
+// 分享結果顯示在按鈕下方；系統沒反應或失敗時，引導改用下載
+let sharing = false;
+async function shareVideo(video) {
+    const say = t => { $('shareMsg').textContent = t; $('shareMsg').scrollIntoView({ block: 'nearest' }); };
+    const stuck = '沒看到分享選單？這個瀏覽器可能不支援，請改用「下載影片」，再從相簿或檔案分享';
+    if (sharing)
+        return say(stuck);
+    sharing = true;
+    say('正在開啟分享選單…');
+    const t0 = performance.now(), slow = setTimeout(() => say(stuck), 4000);
+    try {
+        await navigator.share({ files: [video] });
+        say('');
+    }
+    catch (e) {
+        // 一瞬間就「取消」代表選單根本沒打開，不是使用者按的
+        const cancelled = e.name === 'AbortError' && performance.now() - t0 > 500;
+        say(cancelled ? '' : `無法分享（${e.name}），請改用「下載影片」，再從相簿或檔案分享`);
+    }
+    clearTimeout(slow);
+    sharing = false;
+}
 async function run(record) {
     [W, H] = $('size').value.split('x').map(Number);
     $('c').hidden = false;
@@ -562,6 +601,7 @@ async function run(record) {
     busy = true;
     round++; // 停止背景預抓，下載中的圖磚會沿用
     $('dl').hidden = $('share').hidden = true;
+    $('shareMsg').textContent = '';
     // 錄製時收起所有設定，結束後再顯示
     const menus = document.querySelectorAll('details');
     if (record)
@@ -619,8 +659,7 @@ async function run(record) {
             $('dl').hidden = false;
             // 瀏覽器能分享影片檔才顯示分享按鈕
             $('share').hidden = !navigator.canShare?.({ files: [video] });
-            $('share').onclick = () => navigator.share({ files: [video] }).catch(e => { if (e.name !== 'AbortError')
-                $('msg').textContent = '無法分享，請改用下載影片'; });
+            $('share').onclick = () => shareVideo(video);
         }
         $('msg').textContent = record ? '完成' : '預覽結束';
         progress(1, '100%');
