@@ -58,9 +58,9 @@ function row(f) {
         box.append(el('div', { className: 'info' }, on, dateInput(f), del, place(f, 'from', 'a', '出發地'), '→', place(f, 'to', 'b', '目的地')));
     }
     else {
-        const n = el('input', { value: f.b, ariaLabel: '目的地名稱' });
-        n.oninput = () => f.b = n.value; // 只改這一格，不影響其他行程
-        box.append(el('label', { className: 'info' }, on, `${f.month}/${f.day} ${f.a} →`, n));
+        // 只改這一格的名稱，不影響其他行程
+        const name = (k, label) => { const n = el('input', { className: 'name', value: f[k], ariaLabel: label }); n.oninput = () => f[k] = n.value; return n; };
+        box.append(el('div', { className: 'info' }, el('label', {}, on, `${f.month}/${f.day}`), name('a', '出發地名稱'), '→', name('b', '目的地名稱')));
     }
     box.append(grip(f, box));
     return box;

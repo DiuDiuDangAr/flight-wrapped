@@ -27,6 +27,8 @@ input[type=color]{height:38px}
 #list .place{position:relative;flex:1 1 4.5em;min-width:0}
 #list .place>input:not([type=checkbox]){width:100%;max-width:none}
 #list .place input[aria-invalid=true]{border-color:#ff2a6d}
+#list .info label{flex:none;margin:0}
+#list .info .name:not([type=checkbox]){flex:1 1 4em;min-width:0;max-width:none;padding:4px 6px}
 .place ul{color-scheme:dark;position:absolute;z-index:5;top:100%;left:0;width:250px;max-height:260px;overflow-y:auto;overscroll-behavior:contain;margin:2px 0 0;padding:0;list-style:none;text-align:left;background:#1b1d21;border:2px solid #fcee0a}
 .place:last-child ul{left:auto;right:0}
 .place li{padding:9px 10px;cursor:pointer;color:#fcee0a}
