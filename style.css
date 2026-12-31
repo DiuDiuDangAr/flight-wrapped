@@ -21,7 +21,18 @@ label{flex-wrap:wrap;overflow-wrap:anywhere}
 label>input,label>select{flex:0 1 46%;width:46%;max-width:none;min-width:0}
 label>input[type=checkbox]{flex:none;width:22px;height:22px}
 input[type=color]{height:38px}
-#list label{justify-content:flex-start}
+#list .leg{display:flex;align-items:center;gap:8px;margin:8px 0}
+#list .info{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1;min-width:0;margin:0;justify-content:flex-start}
+#list input[type=date]{color-scheme:dark}
+#list select{flex:1 1 6em;width:auto;min-width:0;max-width:none}
+#list input[type=checkbox]{flex:none;width:22px;height:22px}
+#list .drag{outline:2px dashed #fcee0a;background:#3a3d33}
+.grip{flex:none;display:grid;grid-template-columns:6px 6px;gap:6px;place-content:center;width:40px;height:44px;margin:0;padding:0;background:none;clip-path:none;cursor:grab;touch-action:none}
+.grip i{width:6px;height:6px;background:#fcee0a}
+.drag .grip{cursor:grabbing}
+#add{display:block;width:100%;margin:12px 0 0;padding:8px;clip-path:none;background:none;color:#fcee0a;border:2px dashed #fcee0a}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.acts button{margin:0;padding:14px 4px;font-size:clamp(1rem,5vw,1.25rem)}
 #list input:not([type=checkbox]){flex:1 1 8em;width:auto}
 input[type=file]{position:absolute;opacity:0;width:1px!important;height:1px}
 .file{display:block;text-align:center;border:2px dashed #fcee0a;color:#fcee0a;padding:18px 12px;margin:12px 0;cursor:pointer;background:#26292f}

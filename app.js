@@ -20,30 +20,130 @@ marble.src = 'earth.jpg';
 const V = id => +$(id).value, clamp = x => Math.max(0, Math.min(1, x)), ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 const mix = (a, b, t) => a + (b - a) * t;
 let all = [], W = 1080, H = 1920;
+// 每個年份各記一份行程，切換年份時不會丟掉新增的項目和順序
+const trips = new Map();
 function refresh() {
     if (!data)
         return;
-    all = flights($('year').value);
-    $('list').innerHTML = '';
-    all.forEach(f => {
-        const l = document.createElement('label'), c = document.createElement('input'), n = document.createElement('input');
-        c.type = 'checkbox';
-        c.checked = true;
-        c.onchange = () => f.off = !c.checked;
-        f.a = cityName(f.from);
-        f.b = cityName(f.to);
-        n.value = f.b;
-        n.setAttribute('aria-label', '目的地名稱');
-        n.oninput = () => { const old = f.b; all.forEach(x => { if (x.a === old)
-            x.a = n.value; if (x.b === old)
-            x.b = n.value; }); f.b = n.value; };
-        l.append(c, `${f.month}/${f.day} ${f.a} →`, n);
-        $('list').append(l);
-    });
-    $('go').disabled = $('pre').disabled = !all.length;
+    const year = $('year').value;
+    if (!trips.has(year))
+        trips.set(year, flights(year).map(f => ({ ...f, a: cityName(f.from), b: cityName(f.to) })));
+    all = trips.get(year);
+    render();
     $('msg').textContent = `找到 ${all.length} 段飛行`;
     prefetch();
 }
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+function render() {
+    $('list').replaceChildren(...all.map(row));
+    $('go').disabled = $('pre').disabled = busy || !all.length;
+}
+function row(f) {
+    const on = el('input', { type: 'checkbox', checked: !f.off, ariaLabel: '放進影片' });
+    on.onchange = () => f.off = !on.checked;
+    const box = el('div', { className: 'leg' });
+    if (f.added)
+        box.append(el('div', { className: 'info' }, on, dateInput(f), place(f, 'from', 'a', '出發地'), '→', place(f, 'to', 'b', '目的地')));
+    else {
+        const n = el('input', { value: f.b, ariaLabel: '目的地名稱' });
+        n.oninput = () => { const old = f.b; all.forEach(x => { if (x.a === old)
+            x.a = n.value; if (x.b === old)
+            x.b = n.value; }); f.b = n.value; };
+        box.append(el('label', { className: 'info' }, on, `${f.month}/${f.day} ${f.a} →`, n));
+    }
+    box.append(grip(f, box));
+    return box;
+}
+function dateInput(f) {
+    const two = n => String(n).padStart(2, '0'), y = $('year').value;
+    const d = el('input', { type: 'date', ariaLabel: '日期', min: `${y}-01-01`, max: `${y}-12-31`, value: `${y}-${two(f.month)}-${two(f.day)}` });
+    d.onchange = () => { if (d.value)
+        [, f.month, f.day] = d.value.split('-').map(Number); };
+    return d;
+}
+// 地點選單：內建城市，加上這份行程出現過的地點
+function place(f, at, name, label) {
+    const spots = new Map();
+    all.forEach(x => [[x.a, x.from], [x.b, x.to]].forEach(([n, p]) => p && !spots.has(n) && spots.set(n, p)));
+    CITY.forEach(c => spots.has(c[2]) || spots.set(c[2], [c[0], c[1]]));
+    const sel = el('select', { ariaLabel: label });
+    if (!f[at])
+        sel.append(el('option', { value: '', textContent: `選${label}` }));
+    spots.forEach((p, n) => sel.append(el('option', { value: n, textContent: n })));
+    sel.value = f[at] ? f[name] : '';
+    sel.onchange = () => {
+        if (!sel.value)
+            return;
+        f[at] = spots.get(sel.value);
+        f[name] = sel.value;
+        if (f.from && f.to)
+            f.km = km(f.from, f.to);
+    };
+    return sel;
+}
+// 四個小點：拖曳換順序，鍵盤可用上下鍵
+function grip(f, box) {
+    const b = el('button', { type: 'button', className: 'grip', ariaLabel: '拖曳或按上下鍵調整順序' }, el('i'), el('i'), el('i'), el('i'));
+    const list = $('list'), mid = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+    let y = null;
+    // 只搬動旁邊的項目，被拖的那項留在原位，手指才不會脫離
+    const settle = () => {
+        while (box.previousElementSibling && y < mid(box.previousElementSibling))
+            box.after(box.previousElementSibling);
+        while (box.nextElementSibling && y > mid(box.nextElementSibling))
+            box.before(box.nextElementSibling);
+    };
+    const save = () => {
+        const to = [...list.children].indexOf(box), from = all.indexOf(f);
+        if (to === from)
+            return;
+        all.splice(to, 0, ...all.splice(from, 1));
+        prefetch();
+    };
+    b.onpointerdown = e => {
+        if (e.button || y !== null)
+            return;
+        b.setPointerCapture(e.pointerId);
+        y = e.clientY;
+        box.classList.add('drag');
+        // 拖到畫面上下邊緣時自動捲動
+        (function edge() {
+            if (y === null)
+                return;
+            const v = y < 60 ? -8 : y > innerHeight - 60 ? 8 : 0, r = list.getBoundingClientRect();
+            if (v < 0 ? r.top < 60 : v > 0 && r.bottom > innerHeight - 60) {
+                window.scrollBy(0, v);
+                settle();
+            }
+            requestAnimationFrame(edge);
+        })();
+    };
+    b.onpointermove = e => { if (y !== null) {
+        y = e.clientY;
+        settle();
+    } };
+    b.onlostpointercapture = () => { y = null; box.classList.remove('drag'); save(); };
+    b.onkeydown = e => {
+        const near = e.key === 'ArrowUp' ? box.previousElementSibling : e.key === 'ArrowDown' ? box.nextElementSibling : null;
+        if (!near)
+            return;
+        e.preventDefault();
+        e.key === 'ArrowUp' ? box.after(near) : box.before(near);
+        save();
+    };
+    return b;
+}
+// 新行程接在最後一段後面；人在外地就預設飛回家，否則讓使用者選目的地
+$('add').onclick = () => {
+    const last = all.findLast(f => f.to), home = pt($('home').value), homeName = $('home').selectedOptions[0].textContent;
+    const f = { added: true, from: last ? last.to : home, a: last ? last.b : homeName, to: null, b: '', month: last?.month ?? 1, day: last?.day ?? 1, km: 0 };
+    if (km(f.from, home) > V('hR'))
+        Object.assign(f, { to: home, b: homeName, km: km(f.from, home) });
+    all.push(f);
+    render();
+    prefetch();
+    $('list').lastElementChild.querySelector('select:last-of-type').focus();
+};
 CITY.filter((c, i) => CITY.findIndex(x => x[2] === c[2]) === i).forEach(c => { const o = document.createElement('option'); o.value = c[0] + ',' + c[1]; o.textContent = String(c[2]); $('home').append(o); });
 // 像素飛機左右來回，每趟速度隨機
 const jet = document.querySelector('.sky svg');
@@ -78,6 +178,7 @@ $('file').onchange = async (e) => {
         data = j.semanticSegments || j;
         if (!Array.isArray(data))
             throw 0;
+        trips.clear();
         refresh();
         document.body.classList.add('loaded');
         $('tut').hidden = true;
@@ -98,7 +199,7 @@ function progress(p, label) {
     $('eta').textContent = label;
 }
 function legs() {
-    const list = all.filter(f => !f.off);
+    const list = all.filter(f => !f.off && f.to);
     if (!list.length)
         return list;
     const base = list[0].from[1], w = p => [base + ((p[1] - base + 540) % 360 - 180), -p[0]];
@@ -193,7 +294,7 @@ async function loadAll(urls, onEach, alive = () => true) {
 }
 function tileUrls(T, end) {
     const urls = new Set();
-    for (let t = 0; t <= end; t += .1) {
+    for (let t = 0; t <= end; t += 1 / 60) {
         const s = T.at(t);
         need(s.cam, s.low).forEach(x => urls.add(x.url));
     }
@@ -325,7 +426,7 @@ async function run(record) {
     $('c').height = H;
     const L = legs();
     if (!L.length)
-        return $('msg').textContent = '請至少勾選一段航程';
+        return $('msg').textContent = '請至少勾選一段航程，並選好目的地';
     if (record && !window.MediaRecorder)
         return $('msg').textContent = '這個瀏覽器不能錄影，請用 Chrome 或 Safari';
     $('go').disabled = $('pre').disabled = true;

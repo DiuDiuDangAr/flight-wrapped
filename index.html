@@ -20,13 +20,14 @@
 </div>
 <h2>2. 上傳檔案，開始製作</h2>
 <label class="file"><input type="file" id="file" accept=".json"><b>[ 上傳檔案 ]</b><small></small></label>
-<button id="go" disabled>開始製作</button>
+<div class="acts"><button id="pre" disabled>預覽前 5 秒</button><button id="go" disabled>開始製作</button></div>
 <p id="msg" role="status"></p>
 <div id="prog" hidden><div id="bar" role="progressbar" aria-label="進度"><div id="fill"></div></div><span id="eta"></span></div>
 <details hidden><summary>行程設定</summary><fieldset>
 <label>年份<input type="number" id="year" value="2026"></label>
 <label>影片標題<input id="title" value="我飛去了哪裡？"></label>
-<div id="list"></div></fieldset></details>
+<div id="list"></div>
+<button type="button" id="add" aria-label="增加行程">+</button></fieldset></details>
 <details hidden><summary>家的設定</summary><fieldset>
 <label>家在哪裡<select id="home"></select></label>
 <label>多近算到家 km<input type="number" id="hR" value="250" min="10" step="10"></label>
@@ -37,12 +38,12 @@
 </fieldset></details>
 <details hidden><summary>參數設定</summary>
 <fieldset><legend>時間（秒）</legend>
-<label>起飛拉近<input type="number" id="tIn" value="1" min="0.1" step="0.1"></label>
-<label>每段飛行<input type="number" id="tFly" value="3" min="0.5" step="0.5"></label>
+<label>起飛拉近<input type="number" id="tIn" value="0.6" min="0.1" step="0.1"></label>
+<label>每段飛行<input type="number" id="tFly" value="1.5" min="0.5" step="0.5"></label>
 <label>降落拉近城市<input type="number" id="tZoom" value="1.8" min="0.2" step="0.1"></label>
-<label>城市旋轉停留<input type="number" id="tHold" value="1.5" min="0" step="0.5"></label>
+<label>城市旋轉停留<input type="number" id="tHold" value="1.2" min="0" step="0.1"></label>
 <label>結尾拉遠<input type="number" id="tEnd" value="3" min="0.5" step="0.5"></label>
-<label>全景停留<input type="number" id="tLast" value="2" min="0" step="0.5"></label></fieldset>
+<label>全景停留<input type="number" id="tLast" value="1.8" min="0" step="0.1"></label></fieldset>
 <fieldset><legend>鏡頭與外觀</legend>
 <label>飛行視野 km<input type="number" id="flyKm" value="1500" min="200" step="100"></label>
 <label>城市視野 km<input type="number" id="cityKm" value="30" min="10" step="5"></label>
@@ -55,8 +56,7 @@
 <label>目的地閃爍<input type="checkbox" id="blink" checked></label>
 <label>顯示累計里程<input type="checkbox" id="dist" checked></label>
 <label>暗色地圖<input type="checkbox" id="dark"></label>
-<label class="file"><input type="file" id="music" accept="audio/*"><b>[ 背景音樂 ]</b><small>點這裡選音檔（可略過）</small></label></fieldset>
-<button id="pre" disabled>預覽前 5 秒</button></details>
+<label class="file"><input type="file" id="music" accept="audio/*"><b>[ 背景音樂 ]</b><small>點這裡選音檔（可略過）</small></label></fieldset></details>
 <canvas id="c" width="1080" height="1920" hidden></canvas><br><a id="dl" hidden>下載影片</a>
 <script src="app.js"></script>
 </html>
