@@ -24,7 +24,15 @@ input[type=color]{height:38px}
 #list .leg{display:flex;align-items:center;gap:8px;margin:8px 0}
 #list .info{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1;min-width:0;margin:0;justify-content:flex-start}
 #list .info input[type=date]{flex:none;color-scheme:dark}
-#list select{flex:1 1 4.5em;width:auto;min-width:0;max-width:none}
+#list .place{position:relative;flex:1 1 4.5em;min-width:0}
+#list .place>input:not([type=checkbox]){width:100%;max-width:none}
+#list .place input[aria-invalid=true]{border-color:#ff2a6d}
+.place ul{color-scheme:dark;position:absolute;z-index:5;top:100%;left:0;width:250px;max-height:260px;overflow-y:auto;overscroll-behavior:contain;margin:2px 0 0;padding:0;list-style:none;text-align:left;background:#1b1d21;border:2px solid #fcee0a}
+.place:last-child ul{left:auto;right:0}
+.place li{padding:9px 10px;cursor:pointer;color:#fcee0a}
+.place li small{display:block;color:#bbb;font-size:.8rem}
+.place li[aria-selected=true]{background:#3a3d33}
+.place li.none{color:#bbb;cursor:default}
 #list input[type=checkbox]{flex:none;width:22px;height:22px}
 #list .drag{outline:2px dashed #fcee0a;background:#3a3d33}
 .del{order:1;flex:none;width:32px;height:36px;margin:0;padding:0;font-size:1.25rem;background:none;color:#e8e8e8;clip-path:none}
