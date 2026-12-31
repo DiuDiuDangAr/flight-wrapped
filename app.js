@@ -42,6 +42,7 @@ function refresh() {
     });
     $('go').disabled = $('pre').disabled = !all.length;
     $('msg').textContent = `找到 ${all.length} 段飛行`;
+    prefetch();
 }
 CITY.filter((c, i) => CITY.findIndex(x => x[2] === c[2]) === i).forEach(c => { const o = document.createElement('option'); o.value = c[0] + ',' + c[1]; o.textContent = String(c[2]); $('home').append(o); });
 // 像素飛機左右來回，每趟速度隨機
@@ -133,7 +134,7 @@ function timeline(L) {
     return { total: legsEnd + E + La, at(sec) {
             if (sec >= legsEnd) {
                 const k = ease((sec - legsEnd) / E);
-                return { i: L.length - 1, u: 1, cam: between(arrived(L.length - 1), end, k), done: true };
+                return { i: L.length - 1, u: 1, cam: between(arrived(L.length - 1), end, k), low: k < 1, done: true };
             }
             let i = 0;
             while (i < L.length - 1 && sec >= P[i + 1].start)
@@ -148,13 +149,13 @@ function timeline(L) {
                 c = between(cam(l.B, near), cam(l.B, p.city), ease((m - I - F) / p.Z));
             else
                 c = cam(l.B, p.city, p.r * ease((m - I - F - p.Z) / p.Ho));
-            return { i, u, cam: c, arrived: m >= I + F };
+            return { i, u, cam: c, low: m < I || (m >= I + F && m < I + F + p.Z), arrived: m >= I + F };
         } };
 }
 const tiles = new Map();
-// 回傳目前鏡頭需要的衛星圖磚
-function need(c) {
-    const z = Math.min(13, Math.round(Math.log2(c.s * 180 / 256) - .3)), out = [];
+// 回傳目前鏡頭需要的衛星圖磚；low = 縮放途中，用低一級的圖磚（張數約 1/4）
+function need(c, low) {
+    const z = Math.min(13, Math.round(Math.log2(c.s * 180 / 256) - .3)) - (low ? 1 : 0), out = [];
     if (z < 3)
         return out;
     const d = 180 / 2 ** z, co = Math.abs(Math.cos(c.r)), si = Math.abs(Math.sin(c.r)), ex = (W * co + H * si) / 2 / c.s, ey = (W * si + H * co) / 2 / c.s;
@@ -165,15 +166,56 @@ function need(c) {
         }
     return out;
 }
-const load = url => new Promise(done => {
+const pending = new Map();
+// 同一張圖磚下載中就共用同一個 Promise，不重複抓
+const load = url => {
     if (tiles.has(url))
-        return done();
-    const im = new Image(), t = setTimeout(done, 10000);
-    im.crossOrigin = 'anonymous';
-    im.onload = () => { tiles.set(url, im); clearTimeout(t); done(); };
-    im.onerror = () => { clearTimeout(t); done(); };
-    im.src = url;
-});
+        return Promise.resolve();
+    if (!pending.has(url))
+        pending.set(url, new Promise(done => {
+            const im = new Image(), end = () => { clearTimeout(t); pending.delete(url); done(); }, t = setTimeout(end, 10000);
+            im.crossOrigin = 'anonymous';
+            im.onload = () => { tiles.set(url, im); end(); };
+            im.onerror = end;
+            im.src = url;
+        }));
+    return pending.get(url);
+};
+// 隨時保持 24 張同時下載，一張慢不會卡住其他張
+async function loadAll(urls, onEach, alive = () => true) {
+    let i = 0, n = 0;
+    await Promise.all(Array.from({ length: 24 }, async () => {
+        while (i < urls.length && alive()) {
+            await load(urls[i++]);
+            onEach?.(++n);
+        }
+    }));
+}
+function tileUrls(T, end) {
+    const urls = new Set();
+    for (let t = 0; t <= end; t += .1) {
+        const s = T.at(t);
+        need(s.cam, s.low).forEach(x => urls.add(x.url));
+    }
+    return [...urls];
+}
+// 選好檔案或改設定後，先在背景下載地圖；設定再變或開始製作時，舊的那輪就停止
+let busy = false, round = 0, wait;
+function prefetch() {
+    clearTimeout(wait);
+    const me = ++round;
+    wait = setTimeout(() => {
+        if (busy || !data)
+            return;
+        [W, H] = $('size').value.split('x').map(Number);
+        const L = legs();
+        if (!L.length)
+            return;
+        const T = timeline(L);
+        loadAll(tileUrls(T, T.total), null, () => me === round);
+    }, 500);
+}
+document.addEventListener('change', prefetch);
 function text(s, x, y, size, color = '#fcee0a') {
     g.font = `${size}px Cubic,monospace`;
     g.textAlign = 'center';
@@ -214,7 +256,8 @@ function draw(L, s, sec) {
     g.rotate(c.r);
     for (const n of [-1, 0, 1])
         g.drawImage(marble, (-180 + n * 360 - c.x) * c.s, (-90 - c.y) * c.s, 360 * c.s, 180 * c.s);
-    for (const t of need(c)) {
+    // 縮放途中先鋪低一級的圖磚，已經下載的清晰圖磚再疊上去
+    for (const t of s.low ? [...need(c, true), ...need(c)] : need(c)) {
         const im = tiles.get(t.url);
         if (im)
             g.drawImage(im, (t.x - c.x) * c.s, (t.y - c.y) * c.s, t.d * c.s + 1, t.d * c.s + 1);
@@ -286,6 +329,8 @@ async function run(record) {
     if (record && !window.MediaRecorder)
         return $('msg').textContent = '這個瀏覽器不能錄影，請用 Chrome 或 Safari';
     $('go').disabled = $('pre').disabled = true;
+    busy = true;
+    round++; // 停止背景預抓，下載中的圖磚會沿用
     $('dl').hidden = true;
     // 錄製時收起所有設定，結束後再顯示
     const menus = document.querySelectorAll('details');
@@ -304,15 +349,9 @@ async function run(record) {
             audio.loop = true;
         }
         const end = record ? T.total : Math.min(5, T.total);
-        const urls = new Set();
-        for (let t = 0; t <= end; t += .1)
-            need(T.at(t).cam).forEach(x => urls.add(x.url));
-        const q = [...urls];
-        for (let i = 0; i < q.length; i += 12) {
-            $('msg').textContent = '載入地圖中';
-            progress(i / q.length, `地圖 ${i}/${q.length}，接著${record ? '錄影' : '預覽'}約 ${Math.ceil(end)} 秒`);
-            await Promise.all(q.slice(i, i + 12).map(load));
-        }
+        const q = tileUrls(T, end);
+        $('msg').textContent = '載入地圖中';
+        await loadAll(q, n => progress(n / q.length, `地圖 ${n}/${q.length}，接著${record ? '錄影' : '預覽'}約 ${Math.ceil(end)} 秒`));
         const missing = q.filter(u => !tiles.has(u)).length;
         await marble.decode();
         await document.fonts.load('40px Cubic', document.body.innerText + $('title').value + L.map(l => l.a + l.b).join('') + '年累計共飛了段');
@@ -355,6 +394,8 @@ async function run(record) {
         $('msg').textContent = '製作失敗：' + e.message;
     }
     ac?.close();
+    busy = false;
+    prefetch();
     menus.forEach(d => d.hidden = false);
     if (record)
         toBottom();
