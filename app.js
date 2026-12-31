@@ -59,15 +59,7 @@ function row(f) {
     }
     else {
         const n = el('input', { value: f.b, ariaLabel: '目的地名稱' });
-        // 開始編輯時記下同名的地點，之後一起改名，其他行也同步顯示
-        let same = null;
-        const names = () => all.flatMap(x => ['a', 'b'].filter(k => x[k] === f.b && x[k === 'a' ? 'from' : 'to']).map(k => [x, k]));
-        n.onchange = n.onblur = () => same = null;
-        n.oninput = () => {
-            same ??= names();
-            same.forEach(([x, k]) => x[k] = n.value);
-            all.forEach((x, i) => x !== f && $('list').children[i].replaceWith(row(x)));
-        };
+        n.oninput = () => f.b = n.value; // 只改這一格，不影響其他行程
         box.append(el('label', { className: 'info' }, on, `${f.month}/${f.day} ${f.a} →`, n));
     }
     box.append(grip(f, box));
@@ -364,7 +356,7 @@ function timeline(L) {
     return { total: legsEnd + E + La, at(sec) {
             if (sec >= legsEnd) {
                 const k = ease((sec - legsEnd) / E);
-                return { i: L.length - 1, u: 1, cam: between(arrived(L.length - 1), end, k), low: k < 1, done: true };
+                return { i: L.length - 1, u: 1, cam: between(arrived(L.length - 1), end, k), low: k < 1, out: clamp((sec - legsEnd) / I), done: true };
             }
             let i = 0;
             while (i < L.length - 1 && sec >= P[i + 1].start)
@@ -379,7 +371,7 @@ function timeline(L) {
                 c = between(cam(l.B, near), cam(l.B, p.city), ease((m - I - F) / p.Z));
             else
                 c = cam(l.B, p.city, p.r * ease((m - I - F - p.Z) / p.Ho));
-            return { i, u, cam: c, low: m < I || (m >= I + F && m < I + F + p.Z), arrived: m >= I + F };
+            return { i, u, cam: c, low: m < I || (m >= I + F && m < I + F + p.Z), arrived: m >= I + F, out: clamp((i ? m : m - I) / I) };
         } };
 }
 const tiles = new Map();
@@ -514,14 +506,22 @@ function draw(L, s, sec) {
             g.lineTo(...xy(l.at(u * j / 200)));
         g.stroke();
         g.setLineDash([]);
-        for (const [p, label] of u < 1 ? [[l.A, l.a]] : [[l.A, l.a], [l.B, l.b]]) {
+        for (const p of u < 1 ? [l.A] : [l.A, l.B]) {
             const q = xy(p);
             g.fillStyle = $('pc').value;
             g.fillRect(q[0] - 11 * k, q[1] - 11 * k, 22 * k, 22 * k);
-            text(label, q[0], q[1] - 28 * k, 42 * k);
         }
     });
-    const l = L[s.i];
+    const l = L[s.i], prev = L[s.i - 1];
+    // 地名只在抵達時顯示，鏡頭拉遠就淡出（s.out：0 完整顯示，1 已消失），重複去同一個地方也不會疊字
+    const names = s.arrived || s.done ? [[l.B, l.b]] : prev ? [[prev.B, prev.b]] : [[l.A, l.a]];
+    // 下一段從別的地方出發時，才另外顯示出發地
+    if (prev && !s.arrived && !s.done && km(prev.to, l.from) > 80)
+        names.push([l.A, l.a]);
+    g.globalAlpha = s.arrived ? 1 : 1 - s.out;
+    if (g.globalAlpha > 0)
+        names.forEach(([p, name]) => { const q = xy(p); text(name, q[0], q[1] - 28 * k, 42 * k); });
+    g.globalAlpha = 1;
     if (s.arrived && $('blink').checked) {
         const q = xy(l.B), t = sec * 2 % 1;
         g.strokeStyle = $('lc').value;
