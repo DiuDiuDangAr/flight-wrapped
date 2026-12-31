@@ -20,12 +20,14 @@
 </div>
 <h2>2. 上傳檔案，開始製作</h2>
 <label class="file"><input type="file" id="file" accept=".json"><b>[ 上傳檔案 ]</b><small></small></label>
+<p class="note">檔案只在你的瀏覽器裡處理，不會上傳。<br>地圖從 EOX 下載，對方會知道載入的區域。</p>
 <div class="acts"><button id="pre" disabled>預覽前 5 秒</button><button id="go" disabled>開始製作</button></div>
 <p id="msg" role="status"></p>
 <div id="prog" hidden><div id="bar" role="progressbar" aria-label="進度"><div id="fill"></div></div><span id="eta"></span></div>
 <details hidden><summary>行程設定</summary><fieldset>
-<label>年份<input type="number" id="year" value="2026"></label>
+<label>年份<select id="year"></select></label>
 <label>影片標題<input id="title" value="我飛去了哪裡？"></label>
+<button type="button" id="sort">依日期排序</button>
 <div id="list"></div>
 <button type="button" id="add" aria-label="增加行程">+</button></fieldset></details>
 <details hidden><summary>家的設定</summary><fieldset>
@@ -57,6 +59,6 @@
 <label>顯示累計里程<input type="checkbox" id="dist" checked></label>
 <label>暗色地圖<input type="checkbox" id="dark"></label>
 <label class="file"><input type="file" id="music" accept="audio/*"><b>[ 背景音樂 ]</b><small>點這裡選音檔（可略過）</small></label></fieldset></details>
-<canvas id="c" width="1080" height="1920" hidden></canvas><br><a id="dl" hidden>下載影片</a>
+<canvas id="c" width="1080" height="1920" hidden></canvas><br><a id="dl" hidden>下載影片</a><button type="button" id="share" hidden>分享影片</button>
 <script src="app.js"></script>
 </html>

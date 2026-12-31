@@ -7,8 +7,17 @@ const km = (a, b) => 12742 * Math.asin(Math.sqrt(Math.sin((b[0] - a[0]) * rad / 
 const cityName = (p) => { const c = CITY.map((c) => [km(p, c), c[2]]).sort((a, b) => a[0] - b[0])[0]; return c[0] < 120 ? c[1] : p[0].toFixed(1) + ', ' + p[1].toFixed(1); };
 const pt = s => (typeof s == 'string' ? s : s.latLng).replace(/°|geo:/g, '').split(',').map(Number);
 let data;
+const isFlight = s => /^flying$/i.test(s.activity?.topCandidate?.type);
+// 年份選單：列出有飛行的年份和今年，預設選最近有飛行的那年
+function fillYears() {
+    const count = new Map([[String(new Date().getFullYear()), 0]]);
+    data.filter(isFlight).forEach(s => { const y = s.startTime.slice(0, 4); count.set(y, (count.get(y) || 0) + 1); });
+    const years = [...count.keys()].sort().reverse();
+    $('year').replaceChildren(...years.map(y => el('option', { value: y, textContent: `${y}（${count.get(y)} 段）` })));
+    $('year').value = years.find(y => count.get(y)) || years[0];
+}
 function flights(year) {
-    return data.filter(s => /^flying$/i.test(s.activity?.topCandidate?.type) && s.startTime.startsWith(year))
+    return data.filter(s => isFlight(s) && s.startTime.startsWith(year))
         .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))
         .map(s => {
         const a = s.activity, from = pt(a.start), to = pt(a.end);
@@ -30,25 +39,35 @@ function refresh() {
         trips.set(year, flights(year).map(f => ({ ...f, a: cityName(f.from), b: cityName(f.to) })));
     all = trips.get(year);
     render();
-    $('msg').textContent = `找到 ${all.length} 段飛行`;
+    $('msg').textContent = all.length ? `${year} 年有 ${all.length} 段飛行` : `${year} 年沒有飛行紀錄，可以到「行程設定」按 + 新增`;
     prefetch();
 }
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 function render() {
     $('list').replaceChildren(...all.map(row));
     $('go').disabled = $('pre').disabled = busy || !all.length;
+    $('sort').hidden = all.length < 2;
 }
 function row(f) {
     const on = el('input', { type: 'checkbox', checked: !f.off, ariaLabel: '放進影片' });
     on.onchange = () => f.off = !on.checked;
     const box = el('div', { className: 'leg' });
-    if (f.added)
-        box.append(el('div', { className: 'info' }, on, dateInput(f), place(f, 'from', 'a', '出發地'), '→', place(f, 'to', 'b', '目的地')));
+    if (f.added) {
+        const del = el('button', { type: 'button', className: 'del', textContent: '✕', ariaLabel: '刪除這段行程' });
+        del.onclick = () => { all.splice(all.indexOf(f), 1); render(); prefetch(); $('add').focus(); };
+        box.append(el('div', { className: 'info' }, on, dateInput(f), del, place(f, 'from', 'a', '出發地'), '→', place(f, 'to', 'b', '目的地')));
+    }
     else {
         const n = el('input', { value: f.b, ariaLabel: '目的地名稱' });
-        n.oninput = () => { const old = f.b; all.forEach(x => { if (x.a === old)
-            x.a = n.value; if (x.b === old)
-            x.b = n.value; }); f.b = n.value; };
+        // 開始編輯時記下同名的地點，之後一起改名，其他行也同步顯示
+        let same = null;
+        const names = () => all.flatMap(x => ['a', 'b'].filter(k => x[k] === f.b && (k === 'a' || x.to)).map(k => [x, k]));
+        n.onchange = n.onblur = () => same = null;
+        n.oninput = () => {
+            same ??= names();
+            same.forEach(([x, k]) => x[k] = n.value);
+            all.forEach((x, i) => x !== f && $('list').children[i].replaceWith(row(x)));
+        };
         box.append(el('label', { className: 'info' }, on, `${f.month}/${f.day} ${f.a} →`, n));
     }
     box.append(grip(f, box));
@@ -68,7 +87,7 @@ function place(f, at, name, label) {
     CITY.forEach(c => spots.has(c[2]) || spots.set(c[2], [c[0], c[1]]));
     const sel = el('select', { ariaLabel: label });
     if (!f[at])
-        sel.append(el('option', { value: '', textContent: `選${label}` }));
+        sel.append(el('option', { value: '', textContent: '選地點' }));
     spots.forEach((p, n) => sel.append(el('option', { value: n, textContent: n })));
     sel.value = f[at] ? f[name] : '';
     sel.onchange = () => {
@@ -133,6 +152,11 @@ function grip(f, box) {
     };
     return b;
 }
+$('sort').onclick = () => {
+    all.sort((x, y) => x.month - y.month || x.day - y.day);
+    render();
+    prefetch();
+};
 // 新行程接在最後一段後面；人在外地就預設飛回家，否則讓使用者選目的地
 $('add').onclick = () => {
     const last = all.findLast(f => f.to), home = pt($('home').value), homeName = $('home').selectedOptions[0].textContent;
@@ -179,6 +203,7 @@ $('file').onchange = async (e) => {
         if (!Array.isArray(data))
             throw 0;
         trips.clear();
+        fillYears();
         refresh();
         document.body.classList.add('loaded');
         $('tut').hidden = true;
@@ -432,7 +457,7 @@ async function run(record) {
     $('go').disabled = $('pre').disabled = true;
     busy = true;
     round++; // 停止背景預抓，下載中的圖磚會沿用
-    $('dl').hidden = true;
+    $('dl').hidden = $('share').hidden = true;
     // 錄製時收起所有設定，結束後再顯示
     const menus = document.querySelectorAll('details');
     if (record)
@@ -484,9 +509,14 @@ async function run(record) {
         })(t0));
         if (rec) {
             await new Promise(done => { rec.onstop = done; rec.stop(); });
-            $('dl').href = URL.createObjectURL(new Blob(parts, { type }));
-            $('dl').download = `travel-${$('year').value}.${type.includes('mp4') ? 'mp4' : 'webm'}`;
+            const video = new File(parts, `travel-${$('year').value}.${type.includes('mp4') ? 'mp4' : 'webm'}`, { type });
+            $('dl').href = URL.createObjectURL(video);
+            $('dl').download = video.name;
             $('dl').hidden = false;
+            // 瀏覽器能分享影片檔才顯示分享按鈕
+            $('share').hidden = !navigator.canShare?.({ files: [video] });
+            $('share').onclick = () => navigator.share({ files: [video] }).catch(e => { if (e.name !== 'AbortError')
+                $('msg').textContent = '無法分享，請改用下載影片'; });
         }
         $('msg').textContent = record ? '完成' : '預覽結束';
         progress(1, '100%');
