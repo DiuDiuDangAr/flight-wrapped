@@ -1,0 +1,364 @@
+"use strict";
+const $ = (id) => document.getElementById(id), g = $('c').getContext('2d');
+// [緯度,經度,名稱]；找不到 120 km 內的城市就顯示座標，可自行增加
+const CITY = [[25.08, 121.23, '台灣'], [22.57, 120.35, '高雄'], [1.36, 103.99, '新加坡'], [2.74, 101.71, '吉隆坡'], [-8.75, 115.17, '峇里島'], [13.69, 100.75, '曼谷'], [18.77, 98.96, '清邁'], [35.55, 139.78, '東京'], [35.76, 140.39, '東京'], [34.43, 135.24, '大阪'], [33.59, 130.45, '福岡'], [26.2, 127.65, '沖繩'], [42.78, 141.69, '札幌'], [37.46, 126.44, '首爾'], [35.18, 128.94, '釜山'], [22.31, 113.92, '香港'], [22.15, 113.59, '澳門'], [31.14, 121.8, '上海'], [40.07, 116.6, '北京'], [10.82, 106.65, '胡志明市'], [21.22, 105.8, '河內'], [16.04, 108.2, '峴港'], [14.51, 121.02, '馬尼拉'], [8.11, 98.31, '普吉島'], [25.25, 55.36, '杜拜'], [51.47, -0.45, '倫敦'], [49.01, 2.55, '巴黎'], [50.04, 8.56, '法蘭克福'], [33.94, -118.41, '洛杉磯'], [37.62, -122.38, '舊金山'], [40.64, -73.78, '紐約'], [-33.95, 151.18, '雪梨']];
+const rad = Math.PI / 180;
+const km = (a, b) => 12742 * Math.asin(Math.sqrt(Math.sin((b[0] - a[0]) * rad / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin((b[1] - a[1]) * rad / 2) ** 2));
+const cityName = (p) => { const c = CITY.map((c) => [km(p, c), c[2]]).sort((a, b) => a[0] - b[0])[0]; return c[0] < 120 ? c[1] : p[0].toFixed(1) + ', ' + p[1].toFixed(1); };
+const pt = s => (typeof s == 'string' ? s : s.latLng).replace(/°|geo:/g, '').split(',').map(Number);
+let data;
+function flights(year) {
+    return data.filter(s => /^flying$/i.test(s.activity?.topCandidate?.type) && s.startTime.startsWith(year))
+        .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))
+        .map(s => {
+        const a = s.activity, from = pt(a.start), to = pt(a.end);
+        return { from, to, month: +s.startTime.slice(5, 7), day: +s.startTime.slice(8, 10), km: (+a.distanceMeters || km(from, to) * 1000) / 1000 };
+    });
+}
+const marble = new Image();
+marble.src = 'earth.jpg';
+const V = id => +$(id).value, clamp = x => Math.max(0, Math.min(1, x)), ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const mix = (a, b, t) => a + (b - a) * t;
+let all = [], W = 1080, H = 1920;
+function refresh() {
+    if (!data)
+        return;
+    all = flights($('year').value);
+    $('list').innerHTML = '';
+    all.forEach(f => {
+        const l = document.createElement('label'), c = document.createElement('input'), n = document.createElement('input');
+        c.type = 'checkbox';
+        c.checked = true;
+        c.onchange = () => f.off = !c.checked;
+        f.a = cityName(f.from);
+        f.b = cityName(f.to);
+        n.value = f.b;
+        n.setAttribute('aria-label', '目的地名稱');
+        n.oninput = () => { const old = f.b; all.forEach(x => { if (x.a === old)
+            x.a = n.value; if (x.b === old)
+            x.b = n.value; }); f.b = n.value; };
+        l.append(c, `${f.month}/${f.day} ${f.a} →`, n);
+        $('list').append(l);
+    });
+    $('go').disabled = $('pre').disabled = !all.length;
+    $('msg').textContent = `找到 ${all.length} 段飛行`;
+}
+CITY.filter((c, i) => CITY.findIndex(x => x[2] === c[2]) === i).forEach(c => { const o = document.createElement('option'); o.value = c[0] + ',' + c[1]; o.textContent = String(c[2]); $('home').append(o); });
+// 像素飛機左右來回，每趟速度隨機
+const jet = document.querySelector('.sky svg');
+function cruise(back) {
+    if (!jet?.animate || matchMedia('(prefers-reduced-motion:reduce)').matches)
+        return;
+    const max = jet.parentNode.clientWidth + 20, min = -70, face = `scaleX(${back ? -1 : 1})`;
+    jet.animate([{ transform: `translateX(${back ? max : min}px) ${face}` }, { transform: `translateX(${back ? min : max}px) ${face}` }], { duration: 900 + Math.random() * 3600, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => cruise(!back);
+}
+cruise(false);
+// 兩張教學卡互斥：最多只開一個
+const cards = [...document.querySelectorAll('.card')];
+cards.forEach(c => c.onclick = () => {
+    const open = c.getAttribute('aria-expanded') !== 'true';
+    cards.forEach(o => { const on = o === c && open; o.setAttribute('aria-expanded', String(on)); $(o.getAttribute('aria-controls')).hidden = !on; });
+});
+// 三個設定選單互斥：打開一個，其他就收合
+const folds = [...document.querySelectorAll('details')];
+folds.forEach(d => d.addEventListener('toggle', () => {
+    if (!d.open)
+        return;
+    folds.forEach(o => { if (o !== d)
+        o.open = false; });
+    requestAnimationFrame(() => d.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+}));
+$('year').onchange = refresh;
+document.querySelectorAll('input[type=file]').forEach((i) => i.addEventListener('change', () => { if (i.files[0])
+    i.parentNode.querySelector('small').textContent = i.files[0].name; }));
+$('file').onchange = async (e) => {
+    try {
+        const j = JSON.parse(await e.target.files[0].text());
+        data = j.semanticSegments || j;
+        if (!Array.isArray(data))
+            throw 0;
+        refresh();
+        document.body.classList.add('loaded');
+        $('tut').hidden = true;
+        document.querySelectorAll('details:not(.help)').forEach(d => d.hidden = false);
+    }
+    catch {
+        data = null;
+        document.querySelectorAll('details:not(.help)').forEach(d => d.hidden = true);
+        $('go').disabled = $('pre').disabled = true;
+        $('msg').textContent = '讀不懂這個檔案，請選時間軸匯出的 JSON';
+    }
+};
+// 世界座標：x = 經度，y = -緯度
+function progress(p, label) {
+    $('prog').hidden = false;
+    $('fill').style.width = Math.round(p * 100) + '%';
+    $('bar').ariaValueNow = Math.round(p * 100);
+    $('eta').textContent = label;
+}
+function legs() {
+    const list = all.filter(f => !f.off);
+    if (!list.length)
+        return list;
+    const base = list[0].from[1], w = p => [base + ((p[1] - base + 540) % 360 - 180), -p[0]];
+    return list.map(f => {
+        const a = w(f.from), b = w(f.to), c = [(a[0] + b[0]) / 2 + (b[1] - a[1]) * .18, (a[1] + b[1]) / 2 - (b[0] - a[0]) * .18];
+        return { ...f, A: a, B: b, at: s => [0, 1].map(d => (1 - s) ** 2 * a[d] + 2 * (1 - s) * s * c[d] + s * s * b[d]) };
+    });
+}
+// 兩個鏡頭之間平滑移動，拉近時目標不會飛出畫面
+function between(p, q, t) {
+    const s = p.s * (q.s / p.s) ** t, m = Math.abs(1 / q.s - 1 / p.s) < 1e-9 ? t : (1 / s - 1 / p.s) / (1 / q.s - 1 / p.s);
+    return { x: mix(p.x, q.x, m), y: mix(p.y, q.y, m), s, r: mix(p.r, q.r, t) };
+}
+const cam = (p, s, r = 0) => ({ x: p[0], y: p[1], s, r });
+function timeline(L) {
+    const pts = L.flatMap(l => [0, .25, .5, .75, 1].map(l.at)), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const lo = Math.min(...xs), hi = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys);
+    const trip = cam([(lo + hi) / 2, (t + b) / 2], Math.min(W * .8 / Math.max(hi - lo, 5), H * .55 / Math.max(b - t, 5)));
+    const end = $('end').value == 'world' ? cam([(lo + hi) / 2, 0], W / 360) : trip;
+    const near = W / (V('flyKm') / 111);
+    const [I, F, E, La] = ['tIn', 'tFly', 'tEnd', 'tLast'].map(i => Math.max(.01, V(i)));
+    // 每段依目的地是不是家，套用不同的鏡頭設定
+    const home = pt($('home').value || '25.08,121.23');
+    let total = 0;
+    const P = L.map(l => {
+        const at = km(l.to, home) <= V('hR');
+        const Z = Math.max(.01, V(at ? 'hZoom' : 'tZoom')), Ho = Math.max(.01, V(at ? 'hHold' : 'tHold'));
+        const p = { start: total, D: I + F + Z + Ho, Z, Ho, city: W / (V(at ? 'hKm' : 'cityKm') / 111), r: V(at ? 'hRot' : 'rot') * Math.PI / 180 };
+        total += p.D;
+        return p;
+    });
+    const arrived = i => cam(L[i].B, P[i].city, P[i].r), legsEnd = total;
+    return { total: legsEnd + E + La, at(sec) {
+            if (sec >= legsEnd) {
+                const k = ease((sec - legsEnd) / E);
+                return { i: L.length - 1, u: 1, cam: between(arrived(L.length - 1), end, k), done: true };
+            }
+            let i = 0;
+            while (i < L.length - 1 && sec >= P[i + 1].start)
+                i++;
+            const l = L[i], p = P[i], m = sec - p.start, u = ease((m - I) / F);
+            let c;
+            if (m < I)
+                c = between(i ? arrived(i - 1) : trip, cam(l.A, near), ease(m / I));
+            else if (m < I + F)
+                c = cam(l.at(u), near);
+            else if (m < I + F + p.Z)
+                c = between(cam(l.B, near), cam(l.B, p.city), ease((m - I - F) / p.Z));
+            else
+                c = cam(l.B, p.city, p.r * ease((m - I - F - p.Z) / p.Ho));
+            return { i, u, cam: c, arrived: m >= I + F };
+        } };
+}
+const tiles = new Map();
+// 回傳目前鏡頭需要的衛星圖磚
+function need(c) {
+    const z = Math.min(13, Math.round(Math.log2(c.s * 180 / 256) - .3)), out = [];
+    if (z < 3)
+        return out;
+    const d = 180 / 2 ** z, co = Math.abs(Math.cos(c.r)), si = Math.abs(Math.sin(c.r)), ex = (W * co + H * si) / 2 / c.s, ey = (W * si + H * co) / 2 / c.s;
+    for (let x = Math.floor((c.x - ex + 180) / d); x <= (c.x + ex + 180) / d; x++)
+        for (let y = Math.max(0, Math.floor((c.y - ey + 90) / d)); y <= Math.min(2 ** z - 1, (c.y + ey + 90) / d); y++) {
+            const n = 2 ** (z + 1);
+            out.push({ url: `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless/default/WGS84/${z}/${y}/${(x % n + n) % n}.jpg`, x: x * d - 180, y: y * d - 90, d });
+        }
+    return out;
+}
+const load = url => new Promise(done => {
+    if (tiles.has(url))
+        return done();
+    const im = new Image(), t = setTimeout(done, 10000);
+    im.crossOrigin = 'anonymous';
+    im.onload = () => { tiles.set(url, im); clearTimeout(t); done(); };
+    im.onerror = () => { clearTimeout(t); done(); };
+    im.src = url;
+});
+function text(s, x, y, size, color = '#fcee0a') {
+    g.font = `${size}px Cubic,monospace`;
+    g.textAlign = 'center';
+    g.lineJoin = 'miter';
+    g.lineWidth = size / 5;
+    g.strokeStyle = '#1b1d21';
+    const lines = [''];
+    for (const word of s.match(/[\x21-\x7e]+|./g) || []) {
+        const i = lines.length - 1;
+        if (lines[i] && g.measureText(lines[i] + word).width > W * .9)
+            lines.push(word.trim());
+        else
+            lines[i] += word;
+    }
+    lines.forEach((t, i) => { const ly = y + i * size * 1.25; g.strokeText(t, x, ly, W * .94); g.fillStyle = color; g.fillText(t, x, ly, W * .94); });
+    return lines.length * size * 1.25;
+}
+// 像素飛機（機頭朝右）：Y 黃、W 白、K 深灰
+const SPRITE = ['....YY.........', '....YYY........', '.....YYY.......', 'Y.....YYY......', 'YY.....YYY.....', 'YYWWWWWWWWWWW..', 'WWWWWWWWWWWKKWW', 'YYWWWWWWWWWWW..', 'YY.....YYY.....', 'Y.....YYY......', '.....YYY.......', '....YYY........', '....YY.........'];
+function plane(x, y, angle) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(angle);
+    g.scale(V('ps'), V('ps'));
+    const px = 9, each = (f) => SPRITE.forEach((row, j) => [...row].forEach((ch, i) => ch != '.' && f(ch, (i - 7.5) * px, (j - 6.5) * px)));
+    g.fillStyle = '#1b1d21';
+    each((ch, a, b) => g.fillRect(a - 5, b - 5, px + 10, px + 10));
+    each((ch, a, b) => { g.fillStyle = { Y: $('pc').value, W: '#fff', K: '#1b1d21' }[ch]; g.fillRect(a, b, px, px); });
+    g.restore();
+}
+function draw(L, s, sec) {
+    const c = s.cam, cos = Math.cos(c.r), sin = Math.sin(c.r), k = Math.min(W, H) / 1080;
+    const xy = p => { const x = (p[0] - c.x) * c.s, y = (p[1] - c.y) * c.s; return [W / 2 + x * cos - y * sin, H / 2 + x * sin + y * cos]; };
+    g.fillStyle = '#12365e';
+    g.fillRect(0, 0, W, H);
+    g.save();
+    g.translate(W / 2, H / 2);
+    g.rotate(c.r);
+    for (const n of [-1, 0, 1])
+        g.drawImage(marble, (-180 + n * 360 - c.x) * c.s, (-90 - c.y) * c.s, 360 * c.s, 180 * c.s);
+    for (const t of need(c)) {
+        const im = tiles.get(t.url);
+        if (im)
+            g.drawImage(im, (t.x - c.x) * c.s, (t.y - c.y) * c.s, t.d * c.s + 1, t.d * c.s + 1);
+    }
+    g.restore();
+    if ($('dark').checked) {
+        g.globalCompositeOperation = 'saturation';
+        g.fillStyle = '#777';
+        g.fillRect(0, 0, W, H);
+        g.globalCompositeOperation = 'source-over';
+        g.fillStyle = '#14161ab3';
+        g.fillRect(0, 0, W, H);
+    }
+    let total = 0;
+    L.slice(0, s.i + 1).forEach((l, n) => {
+        const u = n < s.i ? 1 : s.u;
+        total += l.km * u;
+        g.strokeStyle = $('lc').value;
+        g.lineWidth = 7 * k;
+        g.lineCap = 'butt';
+        g.setLineDash([18 * k, 16 * k]);
+        g.beginPath();
+        for (let j = 0; j <= 200; j++)
+            g.lineTo(...xy(l.at(u * j / 200)));
+        g.stroke();
+        g.setLineDash([]);
+        for (const [p, label] of u < 1 ? [[l.A, l.a]] : [[l.A, l.a], [l.B, l.b]]) {
+            const q = xy(p);
+            g.fillStyle = $('pc').value;
+            g.fillRect(q[0] - 11 * k, q[1] - 11 * k, 22 * k, 22 * k);
+            text(label, q[0], q[1] - 28 * k, 42 * k);
+        }
+    });
+    const l = L[s.i];
+    if (s.arrived && $('blink').checked) {
+        const q = xy(l.B), t = sec * 2 % 1;
+        g.strokeStyle = $('lc').value;
+        g.globalAlpha = 1 - t;
+        g.lineWidth = 12 * k;
+        const r = (20 + t * 110) * k;
+        g.strokeRect(q[0] - r, q[1] - r, 2 * r, 2 * r);
+        g.globalAlpha = 1;
+    }
+    if (s.u < 1) {
+        const a = xy(l.at(Math.max(0, s.u - .005))), b = xy(l.at(Math.min(1, s.u + .005)));
+        const [px, py] = xy(l.at(s.u));
+        plane(px, py, Math.atan2(b[1] - a[1], b[0] - a[0]));
+    }
+    let top = H * .08;
+    top += text(`${$('year').value} 年`, W / 2, top, 68 * k);
+    top += text($('title').value, W / 2, top, 68 * k);
+    if ($('dist').checked)
+        text(`累計 ${Math.round(total).toLocaleString()} km`, W / 2, top + 8 * k, 48 * k, '#fcee0a');
+    text(s.done ? `共飛了 ${L.length} 段` : `${l.month}/${l.day}　${l.a} → ${l.b}`, W / 2, H * .85, 58 * k);
+    g.font = `${17 * k}px sans-serif`;
+    g.textAlign = 'center';
+    g.fillStyle = '#fff';
+    g.fillText('Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)', W / 2, H - 6, W - 20);
+}
+const toBottom = () => requestAnimationFrame(() => window.scrollTo?.({ top: document.documentElement.scrollHeight, behavior: 'smooth' }));
+async function run(record) {
+    [W, H] = $('size').value.split('x').map(Number);
+    $('c').hidden = false;
+    $('c').width = W;
+    $('c').height = H;
+    const L = legs();
+    if (!L.length)
+        return $('msg').textContent = '請至少勾選一段航程';
+    if (record && !window.MediaRecorder)
+        return $('msg').textContent = '這個瀏覽器不能錄影，請用 Chrome 或 Safari';
+    $('go').disabled = $('pre').disabled = true;
+    $('dl').hidden = true;
+    // 錄製時收起所有設定，結束後再顯示
+    const menus = document.querySelectorAll('details');
+    if (record)
+        menus.forEach(d => d.hidden = true);
+    menus.forEach(d => d.open = false); // 收合設定與底部留白，畫面才會停在影片
+    progress(0, '準備中');
+    toBottom();
+    let audio, ac;
+    try {
+        const T = timeline(L), file = $('music').files[0];
+        if (record && file) {
+            ac = new AudioContext();
+            audio = ac.createBufferSource();
+            audio.buffer = await ac.decodeAudioData(await file.arrayBuffer());
+            audio.loop = true;
+        }
+        const end = record ? T.total : Math.min(5, T.total);
+        const urls = new Set();
+        for (let t = 0; t <= end; t += .1)
+            need(T.at(t).cam).forEach(x => urls.add(x.url));
+        const q = [...urls];
+        for (let i = 0; i < q.length; i += 12) {
+            $('msg').textContent = '載入地圖中';
+            progress(i / q.length, `地圖 ${i}/${q.length}，接著${record ? '錄影' : '預覽'}約 ${Math.ceil(end)} 秒`);
+            await Promise.all(q.slice(i, i + 12).map(load));
+        }
+        const missing = q.filter(u => !tiles.has(u)).length;
+        await marble.decode();
+        await document.fonts.load('40px Cubic', document.body.innerText + $('title').value + L.map(l => l.a + l.b).join('') + '年累計共飛了段');
+        $('msg').textContent = (record ? '錄製中，請停留在這個畫面' : '預覽中') + (missing ? `（${missing} 張地圖沒載到，部分會較模糊）` : '');
+        draw(L, T.at(0), 0);
+        toBottom();
+        let rec, type, parts = [];
+        if (record) {
+            const stream = $('c').captureStream(30);
+            if (audio) {
+                const d = ac.createMediaStreamDestination();
+                audio.connect(d);
+                stream.addTrack(d.stream.getAudioTracks()[0]);
+                await ac.resume();
+                audio.start();
+            }
+            type = ['video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+            rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1e7 });
+            rec.ondataavailable = e => parts.push(e.data);
+            rec.start();
+        }
+        const t0 = performance.now();
+        await new Promise(done => (function frame(now) {
+            const sec = Math.max(0, (now - t0) / 1000);
+            draw(L, T.at(Math.min(sec, end)), sec);
+            const p = Math.min(1, sec / end);
+            progress(p, `${Math.floor(p * 100)}%　剩下約 ${Math.max(0, Math.ceil(end - sec))} 秒`);
+            sec < end ? requestAnimationFrame(frame) : done();
+        })(t0));
+        if (rec) {
+            await new Promise(done => { rec.onstop = done; rec.stop(); });
+            $('dl').href = URL.createObjectURL(new Blob(parts, { type }));
+            $('dl').download = `travel-${$('year').value}.${type.includes('mp4') ? 'mp4' : 'webm'}`;
+            $('dl').hidden = false;
+        }
+        $('msg').textContent = record ? '完成' : '預覽結束';
+        progress(1, '100%');
+    }
+    catch (e) {
+        $('msg').textContent = '製作失敗：' + e.message;
+    }
+    ac?.close();
+    menus.forEach(d => d.hidden = false);
+    if (record)
+        toBottom();
+    $('go').disabled = $('pre').disabled = false;
+}
+$('pre').onclick = () => run(false);
+$('go').onclick = () => run(true);

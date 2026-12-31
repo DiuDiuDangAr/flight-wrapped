@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小飛機旅行日記</title>
+<link rel="stylesheet" href="style.css">
+<h1><span data-t="飛行紀錄">飛行紀錄</span></h1>
+<div class="sky" aria-hidden="true"><svg viewBox="0 0 14 11" shape-rendering="crispEdges"><path fill="#fcee0a" d="M4 0h2v1h1v1h1v2h-2V3H5V2H4zM4 11h2v-1h1V9h1V7H6v1H5v1H4zM0 2h1v1h1v2H1V4H0zM0 9h1V8h1V6H1v1H0z"/><path fill="#fff" d="M0 5h13v1H0z"/></svg></div>
+<p>兩步驟，做出你今年的飛行動畫</p>
+<div id="tut">
+<h2>1. 手機匯出移動紀錄</h2>
+<div class="cards"><button type="button" class="card" aria-expanded="false" aria-controls="h0">🍎 Apple（iPhone）</button><button type="button" class="card" aria-expanded="false" aria-controls="h1">🤖 Android</button></div>
+<div class="guide" id="h0" hidden><ol>
+<li>打開 Google 地圖 App</li><li>點右上角的大頭貼</li><li>進入「設定」→「個人內容」（有些版本叫「位置與隱私權」）</li>
+<li>點「匯出時間軸資料」</li><li>選「儲存到檔案」，檔名通常是 location-history.json</li></ol></div>
+<div class="guide" id="h1" hidden><ol>
+<li>打開手機的「設定」（不是在地圖 App 裡）</li><li>進入「位置」→「定位服務」→「時間軸」</li>
+<li>點「匯出時間軸資料」，再按「繼續」</li><li>存到「下載」資料夾，檔名通常是 Timeline.json（中文手機可能是「時間軸.json」）</li></ol></div>
+</div>
+<h2>2. 上傳檔案，開始製作</h2>
+<label class="file"><input type="file" id="file" accept=".json"><b>[ 上傳檔案 ]</b><small></small></label>
+<button id="go" disabled>開始製作</button>
+<p id="msg" role="status"></p>
+<div id="prog" hidden><div id="bar" role="progressbar" aria-label="進度"><div id="fill"></div></div><span id="eta"></span></div>
+<details hidden><summary>行程設定</summary><fieldset>
+<label>年份<input type="number" id="year" value="2026"></label>
+<label>影片標題<input id="title" value="我飛去了哪裡？"></label>
+<div id="list"></div></fieldset></details>
+<details hidden><summary>家的設定</summary><fieldset>
+<label>家在哪裡<select id="home"></select></label>
+<label>多近算到家 km<input type="number" id="hR" value="250" min="10" step="10"></label>
+<label>降落拉近秒數<input type="number" id="hZoom" value="0.6" min="0.2" step="0.1"></label>
+<label>閃爍停留秒數<input type="number" id="hHold" value="0.5" min="0" step="0.1"></label>
+<label>家的視野 km<input type="number" id="hKm" value="150" min="10" step="10"></label>
+<label>旋轉角度<input type="number" id="hRot" value="0" min="-90" max="90"></label>
+</fieldset></details>
+<details hidden><summary>參數設定</summary>
+<fieldset><legend>時間（秒）</legend>
+<label>起飛拉近<input type="number" id="tIn" value="1" min="0.1" step="0.1"></label>
+<label>每段飛行<input type="number" id="tFly" value="3" min="0.5" step="0.5"></label>
+<label>降落拉近城市<input type="number" id="tZoom" value="1.8" min="0.2" step="0.1"></label>
+<label>城市旋轉停留<input type="number" id="tHold" value="1.5" min="0" step="0.5"></label>
+<label>結尾拉遠<input type="number" id="tEnd" value="3" min="0.5" step="0.5"></label>
+<label>全景停留<input type="number" id="tLast" value="2" min="0" step="0.5"></label></fieldset>
+<fieldset><legend>鏡頭與外觀</legend>
+<label>飛行視野 km<input type="number" id="flyKm" value="1500" min="200" step="100"></label>
+<label>城市視野 km<input type="number" id="cityKm" value="30" min="10" step="5"></label>
+<label>城市旋轉角度<input type="number" id="rot" value="15" min="-90" max="90"></label>
+<label>結尾畫面<select id="end"><option value="trip">全部航線</option><option value="world">整個世界</option></select></label>
+<label>畫面比例<select id="size"><option value="1080x1920">直式 9:16</option><option value="1080x1080">方形 1:1</option><option value="1920x1080">橫式 16:9</option></select></label>
+<label>飛機顏色<input type="color" id="pc" value="#fcee0a"></label>
+<label>航線顏色<input type="color" id="lc" value="#fcee0a"></label>
+<label>飛機大小<input type="range" id="ps" min="0.6" max="2" step="0.1" value="1.2"></label>
+<label>目的地閃爍<input type="checkbox" id="blink" checked></label>
+<label>顯示累計里程<input type="checkbox" id="dist" checked></label>
+<label>暗色地圖<input type="checkbox" id="dark"></label>
+<label class="file"><input type="file" id="music" accept="audio/*"><b>[ 背景音樂 ]</b><small>點這裡選音檔（可略過）</small></label></fieldset>
+<button id="pre" disabled>預覽前 5 秒</button></details>
+<canvas id="c" width="1080" height="1920" hidden></canvas><br><a id="dl" hidden>下載影片</a>
+<script src="app.js"></script>
+</html>
