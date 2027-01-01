@@ -622,11 +622,39 @@ async function shareVideo(video) {
     clearTimeout(slow);
     sharing = false;
 }
+// 錄完後用播放器取代畫布，可以重看、暫停、拖曳進度
+function openPlayer(url) {
+    const v = $('player');
+    v.poster = $('c').toDataURL('image/jpeg', .8); // 手機在按播放前不會顯示畫面
+    // 有些瀏覽器錄的檔案沒寫長度，先跳到最後讓它算出來，進度條才能用
+    v.onloadedmetadata = () => {
+        if (v.duration !== Infinity)
+            return;
+        v.ondurationchange = () => {
+            if (v.duration === Infinity)
+                return;
+            v.ondurationchange = null;
+            v.currentTime = 0;
+        };
+        v.currentTime = 1e7;
+    };
+    v.src = url;
+    v.hidden = false;
+    $('c').hidden = true;
+}
+function closePlayer() {
+    const v = $('player');
+    if (v.hidden)
+        return;
+    v.hidden = true;
+    v.pause();
+    v.ondurationchange = null;
+    URL.revokeObjectURL(v.src); // 釋放上一支影片的記憶體
+    v.removeAttribute('src');
+    v.load();
+}
 async function run(record) {
     [W, H] = $('size').value.split('x').map(Number);
-    $('c').hidden = false;
-    $('c').width = W;
-    $('c').height = H;
     const L = legs();
     if (!L.length)
         return say('msg', '請至少勾選一段航程，並選好目的地');
@@ -635,6 +663,10 @@ async function run(record) {
     $('go').disabled = $('pre').disabled = true;
     busy = $('lang').disabled = true; // 錄製中不能切換語言，影片文字才會一致
     round++; // 停止背景預抓，下載中的圖磚會沿用
+    closePlayer();
+    $('c').hidden = false;
+    $('c').width = W;
+    $('c').height = H;
     $('dl').hidden = $('share').hidden = true;
     say('shareMsg', '');
     // 錄製時收起所有設定，結束後再顯示
@@ -692,11 +724,12 @@ async function run(record) {
             $('dl').href = URL.createObjectURL(video);
             $('dl').download = video.name;
             $('dl').hidden = false;
+            openPlayer($('dl').href);
             // 瀏覽器能分享影片檔才顯示分享按鈕
             $('share').hidden = !navigator.canShare?.({ files: [video] });
             $('share').onclick = () => shareVideo(video);
         }
-        say('msg', record ? '完成' : '預覽結束');
+        say('msg', record ? '完成，可以直接播放或暫停' : '預覽結束');
         progress(1, '100%');
     }
     catch (e) {

@@ -59,7 +59,7 @@
 <label>顯示累計里程<input type="checkbox" id="dist" checked></label>
 <label>暗色地圖<input type="checkbox" id="dark"></label>
 <label class="file"><input type="file" id="music" accept="audio/*"><b>[ 背景音樂 ]</b><small>點這裡選音檔（可略過）</small></label></fieldset></details>
-<canvas id="c" width="1080" height="1920" hidden></canvas><br><a id="dl" hidden>下載影片</a><button type="button" id="share" hidden>分享影片</button>
+<canvas id="c" width="1080" height="1920" hidden></canvas><video id="player" controls playsinline preload="metadata" aria-label="完成的影片" hidden></video><br><a id="dl" hidden>下載影片</a><button type="button" id="share" hidden>分享影片</button>
 <p id="shareMsg" role="status"></p>
 <footer><button type="button" id="lang" role="switch" aria-checked="false" aria-label="English"><span>中文</span><span>EN</span></button></footer>
 <script src="i18n.js"></script>

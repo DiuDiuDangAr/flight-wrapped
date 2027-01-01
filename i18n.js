@@ -101,6 +101,8 @@ const EN = {
     '{0}%　剩下約 {1} 秒': '{0}%, about {1} sec left',
     '完成': 'Done',
     '預覽結束': 'Preview finished',
+    '完成，可以直接播放或暫停': 'Done. Play or pause it right here',
+    '完成的影片': 'Finished video',
     '製作失敗：{0}': 'Couldn’t create the video: {0}',
 };
 const EN_CITY = { '台灣': 'Taiwan', '高雄': 'Kaohsiung', '新加坡': 'Singapore', '吉隆坡': 'Kuala Lumpur', '峇里島': 'Bali', '曼谷': 'Bangkok', '清邁': 'Chiang Mai', '東京': 'Tokyo', '大阪': 'Osaka', '福岡': 'Fukuoka', '沖繩': 'Okinawa', '札幌': 'Sapporo', '首爾': 'Seoul', '釜山': 'Busan', '香港': 'Hong Kong', '澳門': 'Macau', '上海': 'Shanghai', '北京': 'Beijing', '胡志明市': 'Ho Chi Minh City', '河內': 'Hanoi', '峴港': 'Da Nang', '馬尼拉': 'Manila', '普吉島': 'Phuket', '杜拜': 'Dubai', '倫敦': 'London', '巴黎': 'Paris', '法蘭克福': 'Frankfurt', '洛杉磯': 'Los Angeles', '舊金山': 'San Francisco', '紐約': 'New York', '雪梨': 'Sydney' };
