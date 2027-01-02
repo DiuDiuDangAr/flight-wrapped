@@ -5,7 +5,7 @@ const EN = {
     '飛行紀錄': 'Flight Log',
     '三步驟，做出你今年的飛行動畫': 'Your year of flights, as a video',
     '步驟': 'Steps',
-    '1 看教學': '1 Guide',
+    '1 匯出紀錄': '1 Export',
     '2 上傳': '2 File',
     '3 製作': '3 Create',
     '示範影片：小飛機飛過東京、曼谷和新加坡，最後顯示全部航線和統計': 'Demo: a little plane visits Tokyo, Bangkok and Singapore, ending with all routes and stats',
