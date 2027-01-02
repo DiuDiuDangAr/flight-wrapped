@@ -90,11 +90,13 @@ h2{font-size:1.05rem;font-weight:400;color:#fcee0a;margin:22px 0 10px}
 details{scroll-margin-top:8px}
 #s3:has(details[open]:not([hidden])){padding-bottom:80vh}
 /* 分步驟捲動：每一步佔滿一個畫面，比畫面長的步驟可以自由捲動 */
-html{--bar:48px;scroll-snap-type:y mandatory;scroll-behavior:smooth;scroll-padding-top:var(--bar)}
+/* 手機網址列會收合：--full 是收起時的高度，--gap 是展開時被擋住的部分。每一步用 --full，下一步才不會露出來；內容避開 --gap，才不會被擋住 */
+html{--bar:48px;--full:100vh;--gap:0px;scroll-snap-type:y mandatory;scroll-behavior:smooth;scroll-padding-top:var(--bar)}
+@supports(height:100lvh){html{--full:100lvh;--gap:calc(100lvh - 100svh)}}
 html.free{scroll-snap-type:none}
 body{padding-top:0;padding-bottom:0}
-section{display:flex;flex-direction:column;min-height:calc(100vh - var(--bar));min-height:calc(100svh - var(--bar));padding:8px 0 16px;scroll-snap-align:start;scroll-snap-stop:always}
-#s0{min-height:100vh;min-height:100svh}
+section{display:flex;flex-direction:column;min-height:calc(var(--full) - var(--bar));padding:8px 0 calc(16px + var(--gap));scroll-snap-align:start;scroll-snap-stop:always}
+#s0{min-height:var(--full)}
 #s0 h1{margin:4px 0 8px}
 #s0 .sky{flex:none}
 #s0 p{margin:8px 0}
@@ -116,3 +118,7 @@ section{display:flex;flex-direction:column;min-height:calc(100vh - var(--bar));m
 #steps a:focus-visible{outline-offset:-5px}
 body:not([data-step]) #steps:not(:focus-within),body[data-step=s0] #steps:not(:focus-within){translate:0 -100%;visibility:hidden}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#steps{transition:none}}
+/* 只顯示目前這一步，換頁時淡入淡出 */
+section>*{transition:opacity .25s}
+body[data-step=s0] section:not(#s0)>*,body[data-step=s1] section:not(#s1)>*,body[data-step=s2] section:not(#s2)>*,body[data-step=s3] section:not(#s3)>*{opacity:0}
+@media(prefers-reduced-motion:reduce){section>*{transition:none}}
