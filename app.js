@@ -1,30 +1,27 @@
 "use strict";
 const $ = (id) => document.getElementById(id), g = $('c').getContext('2d');
-// [緯度,經度,名稱]；找不到 120 km 內的城市就顯示座標，可自行增加
+// [緯度,經度,名稱]；這些機場優先用這裡的名稱，可自行增加
 const CITY = [[25.08, 121.23, '台灣'], [22.57, 120.35, '高雄'], [1.36, 103.99, '新加坡'], [2.74, 101.71, '吉隆坡'], [-8.75, 115.17, '峇里島'], [13.69, 100.75, '曼谷'], [18.77, 98.96, '清邁'], [35.55, 139.78, '東京'], [35.76, 140.39, '東京'], [34.43, 135.24, '大阪'], [33.59, 130.45, '福岡'], [26.2, 127.65, '沖繩'], [42.78, 141.69, '札幌'], [37.46, 126.44, '首爾'], [35.18, 128.94, '釜山'], [22.31, 113.92, '香港'], [22.15, 113.59, '澳門'], [31.14, 121.8, '上海'], [40.07, 116.6, '北京'], [10.82, 106.65, '胡志明市'], [21.22, 105.8, '河內'], [16.04, 108.2, '峴港'], [14.51, 121.02, '馬尼拉'], [8.11, 98.31, '普吉島'], [25.25, 55.36, '杜拜'], [51.47, -0.45, '倫敦'], [49.01, 2.55, '巴黎'], [50.04, 8.56, '法蘭克福'], [33.94, -118.41, '洛杉磯'], [37.62, -122.38, '舊金山'], [40.64, -73.78, '紐約'], [-33.95, 151.18, '雪梨']];
 const rad = Math.PI / 180;
 const km = (a, b) => 12742 * Math.asin(Math.sqrt(Math.sin((b[0] - a[0]) * rad / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin((b[1] - a[1]) * rad / 2) ** 2));
 // 目前語言的名稱：內建城市和機場清單
 const cname = c => lang === 'en' ? EN_CITY[c[2]] || c[2] : c[2];
 const pname = a => lang === 'en' ? a[6] : a[4] || a[6];
-// 內建城市優先（120 km 內），其他用機場清單；清單載不到才顯示座標
+// 先找最近的機場，再決定名稱；清單載不到才用 120 km 內的內建城市或座標
 const cityName = (p) => {
-    const c = CITY.map((c) => [km(p, c), cname(c)]).sort((a, b) => a[0] - b[0])[0];
-    if (c[0] < 120)
-        return c[1];
-    // 就在機場旁用該機場；稍有偏差時選 40 km 內最知名的；再不然取最近的
-    let best = null, known = null;
-    for (const a of ports) {
-        const d = km(p, [a[1], a[2]]), hit = [d, pname(a)];
-        if (!best || d < best[0])
-            best = hit;
-        if (!known && d < 40)
-            known = hit;
+    const builtin = (q, max) => CITY.map(c => [km(q, c), c]).filter(c => c[0] < max).sort((a, b) => a[0] - b[0])[0]?.[1];
+    let a, d = Infinity;
+    for (const x of ports) {
+        const n = km(p, [x[1], x[2]]);
+        if (n < d)
+            [a, d] = [x, n];
     }
-    if (!best)
-        return p[0].toFixed(1) + ', ' + p[1].toFixed(1);
-    const use = best[0] < 5 ? best : known || best;
-    return use[0] > 150 ? t('{0}附近', use[1]) : use[1];
+    if (!a) {
+        const c = builtin(p, 120);
+        return c ? cname(c) : p[0].toFixed(1) + ', ' + p[1].toFixed(1);
+    }
+    const c = builtin([a[1], a[2]], 10), name = c ? cname(c) : pname(a);
+    return d > 150 ? t('{0}附近', name) : name;
 };
 const pt = s => (typeof s == 'string' ? s : s.latLng).replace(/°|geo:/g, '').split(',').map(Number);
 let data;
@@ -387,6 +384,60 @@ function between(p, q, t) {
     return { x: mix(p.x, q.x, m), y: mix(p.y, q.y, m), s, r: mix(p.r, q.r, t) };
 }
 const cam = (p, s, r = 0) => ({ x: p[0], y: p[1], s, r });
+const homeAt = () => pt($('home').value || '25.08,121.23');
+// 影片裡去過的城市，每個只算一次；同城的不同機場、改過名稱的同一地點也算同一個
+function cities(L) {
+    const out = [];
+    L.forEach(l => [[l.a, l.from, l.A], [l.b, l.to, l.B]].forEach(([name, p, at]) => {
+        if (!out.some(o => { const d = km(o.p, p); return d < 30 || o.name === name && d < 150; }))
+            out.push({ name, p, at, far: km(p, homeAt()) });
+    }));
+    return out;
+}
+// 結尾統計：段數與城市數、離家最遠的城市、總里程繞地球幾圈
+function stats(L, total) {
+    const away = cities(L).filter(c => c.far > V('hR')).sort((a, b) => b.far - a.far), laps = total / 40075;
+    const out = [away.length ? t('共飛了 {0} 段，去過 {1} 個城市', L.length, away.length) : t('共飛了 {0} 段', L.length)];
+    if (away.length)
+        out.push(t('離家最遠：{0}（{1} km）', away[0].name, Math.round(away[0].far).toLocaleString()));
+    if (laps >= .01)
+        out.push(t('總里程繞地球 {0} 圈', laps.toFixed(laps < 1 ? 2 : 1)));
+    return out;
+}
+// 安排結尾的城市名稱：放在點的上下左右，避開其他名稱、點和上下方文字；放不下就縮小字，再不行就放到旁邊空白處用細線連回去
+function marks(L, c, top, bottom, k) {
+    const list = cities(L).map(o => ({ ...o, x: W / 2 + (o.at[0] - c.x) * c.s, y: H / 2 + (o.at[1] - c.y) * c.s }));
+    const m = 10 * k, dot = 14 * k;
+    let done;
+    for (const size of [40, 34, 28]) {
+        const z = size * k, used = [];
+        done = [];
+        g.font = `${z}px Cubic,monospace`;
+        const put = (o, far) => {
+            const w = Math.min(g.measureText(o.name).width, W * .94) + z / 5, h = z * 1.15, cx = Math.max(m + w / 2, Math.min(W - m - w / 2, o.x));
+            const spots = far ? Array.from({ length: 240 }, (_, n) => { const r = (60 + 25 * Math.floor(n / 24)) * k, a = n * Math.PI / 12; return [o.x + (r + w / 2) * Math.cos(a), o.y + r * Math.sin(a)]; })
+                : [[cx, o.y - dot - h / 2 - m / 2], [cx, o.y + dot + h / 2 + m / 2], [o.x + dot + m / 2 + w / 2, o.y], [o.x - dot - m / 2 - w / 2, o.y]];
+            const spot = spots.find(([x, y]) => {
+                const r = [x - w / 2, y - h / 2, x + w / 2, y + h / 2], hit = b => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1];
+                return r[0] >= m - 1 && r[2] <= W - m + 1 && r[1] >= top && r[3] <= bottom && !used.some(hit) && !list.some(p => (far || p !== o) && hit([p.x - dot, p.y - dot, p.x + dot, p.y + dot]));
+            });
+            if (!spot)
+                return false;
+            const [x, y] = spot;
+            used.push([x - w / 2, y - h / 2, x + w / 2, y + h / 2]);
+            // 細線接到名稱方框最靠近城市的邊
+            const line = far && [Math.max(x - w / 2, Math.min(x + w / 2, o.x)) - o.x, Math.max(y - h / 2, Math.min(y + h / 2, o.y)) - o.y];
+            done.push({ name: o.name, at: o.at, dx: x - o.x, dy: y - o.y + z * .36, size: z, line });
+            return true;
+        };
+        const left = list.filter(o => !put(o));
+        if (!left.length)
+            break;
+        if (size === 28)
+            left.forEach(o => put(o, true));
+    }
+    return done;
+}
 function timeline(L) {
     const pts = L.flatMap(l => [0, .25, .5, .75, 1].map(l.at)), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     const lo = Math.min(...xs), hi = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys);
@@ -395,7 +446,7 @@ function timeline(L) {
     const near = W / (V('flyKm') / 111);
     const [I, F, E, La] = ['tIn', 'tFly', 'tEnd', 'tLast'].map(i => Math.max(.01, V(i)));
     // 每段依目的地是不是家，套用不同的鏡頭設定
-    const home = pt($('home').value || '25.08,121.23');
+    const home = homeAt();
     let total = 0;
     const P = L.map(l => {
         const at = km(l.to, home) <= V('hR');
@@ -408,7 +459,7 @@ function timeline(L) {
     return { total: legsEnd + E + La, at(sec) {
             if (sec >= legsEnd) {
                 const k = ease((sec - legsEnd) / E);
-                return { i: L.length - 1, u: 1, cam: between(arrived(L.length - 1), end, k), low: k < 1, out: clamp((sec - legsEnd) / I), done: true };
+                return { i: L.length - 1, u: 1, cam: between(arrived(L.length - 1), end, k), low: k < 1, out: clamp((sec - legsEnd) / I), done: true, end, marks: clamp((sec - legsEnd - E * .7) / (E * .3)) };
             }
             let i = 0;
             while (i < L.length - 1 && sec >= P[i + 1].start)
@@ -592,8 +643,23 @@ function draw(L, s, sec) {
     top += text(t('{0} 年', $('year').value), W / 2, top, 68 * k);
     top += text($('title').value, W / 2, top, 68 * k);
     if ($('dist').checked)
-        text(t('累計 {0} km', Math.round(total).toLocaleString()), W / 2, top + 8 * k, 48 * k, '#fcee0a');
-    text(s.done ? t('共飛了 {0} 段', L.length) : `${l.month}/${l.day}　${l.a} → ${l.b}`, W / 2, H * .85, 58 * k);
+        top += 8 * k + text(t('累計 {0} km', Math.round(total).toLocaleString()), W / 2, top + 8 * k, 48 * k, '#fcee0a');
+    if (s.done && $('stats').checked) {
+        const lines = stats(L, total), z = 50 * k;
+        let y = Math.min(H * .85, H * .95 - (lines.length - 1) * z * 1.25);
+        lines.forEach(x => y += text(x, W / 2, y, z));
+    }
+    else
+        text(s.done ? t('共飛了 {0} 段', L.length) : `${l.month}/${l.day}　${l.a} → ${l.b}`, W / 2, H * .85, 58 * k);
+    // 鏡頭快停下時，標出去過的城市；位置只算一次，每格沿用
+    if (s.marks > 0 && $('marks').checked) {
+        L.marks ??= marks(L, s.end, top - 40 * k, Math.min(H * .85, H * .95 - 125 * k) - 56 * k, k);
+        g.globalAlpha = s.marks;
+        L.marks.forEach(o => { if (!o.line)
+            return; const q = xy(o.at); g.strokeStyle = '#fff'; g.lineWidth = 3 * k; g.beginPath(); g.moveTo(...q); g.lineTo(q[0] + o.line[0], q[1] + o.line[1]); g.stroke(); });
+        L.marks.forEach(o => { const q = xy(o.at); text(o.name, q[0] + o.dx, q[1] + o.dy, o.size); });
+        g.globalAlpha = 1;
+    }
     g.font = `${17 * k}px sans-serif`;
     g.textAlign = 'center';
     g.fillStyle = '#fff';
@@ -625,6 +691,8 @@ async function shareVideo(video) {
 // 錄完後用播放器取代畫布，可以重看、暫停、拖曳進度
 function openPlayer(url) {
     const v = $('player');
+    if (v.src)
+        URL.revokeObjectURL(v.src); // 新影片做好了，釋放上一支的記憶體
     v.poster = $('c').toDataURL('image/jpeg', .8); // 手機在按播放前不會顯示畫面
     // 有些瀏覽器錄的檔案沒寫長度，先跳到最後讓它算出來，進度條才能用
     v.onloadedmetadata = () => {
@@ -639,20 +707,63 @@ function openPlayer(url) {
         v.currentTime = 1e7;
     };
     v.src = url;
-    v.hidden = false;
-    $('c').hidden = true;
 }
-function closePlayer() {
-    const v = $('player');
-    if (v.hidden)
-        return;
-    v.hidden = true;
-    v.pause();
-    v.ondurationchange = null;
-    URL.revokeObjectURL(v.src); // 釋放上一支影片的記憶體
-    v.removeAttribute('src');
-    v.load();
+// 有做好的影片就顯示播放器和按鈕；預覽或重做時先收起來，不會刪掉
+let canShare = false;
+function showVideo(on) {
+    const has = on && !!$('player').src;
+    $('player').pause();
+    $('player').hidden = $('dl').hidden = !has;
+    $('share').hidden = !has || !canShare;
+    $('c').hidden = has;
+    return has;
 }
+// 製作期間讓手機螢幕保持亮著；離開畫面時系統會自動取消，回來要重新要求
+let lock;
+async function awake() {
+    try {
+        lock = await navigator.wakeLock?.request('screen');
+    }
+    catch { } // 省電模式等情況會被拒絕，照常製作
+    if (!busy)
+        lock?.release();
+}
+document.addEventListener('visibilitychange', () => { if (busy && !document.hidden)
+    awake(); });
+// 離開畫面時暫停計時與錄影，回來再接著做，影片不會卡住或跳過一段
+function holdWhenHidden(rec, ac, onBack) {
+    let since = 0, lost = 0;
+    const title = document.title;
+    const change = () => {
+        if (document.hidden && !since) {
+            since = performance.now();
+            if (rec?.state === 'recording')
+                rec.pause();
+            ac?.suspend();
+            document.title = t('已暫停，請回到這個畫面');
+        }
+        else if (!document.hidden && since) {
+            lost += performance.now() - since;
+            since = 0;
+            if (rec?.state === 'paused')
+                rec.resume();
+            ac?.resume();
+            document.title = title;
+            onBack();
+        }
+    };
+    document.addEventListener('visibilitychange', change);
+    change();
+    return { lost: () => lost, away: () => since > 0, end() { document.removeEventListener('visibilitychange', change); document.title = title; } };
+}
+const visible = () => new Promise(done => {
+    const check = () => { if (!document.hidden) {
+        document.removeEventListener('visibilitychange', check);
+        done();
+    } };
+    document.addEventListener('visibilitychange', check);
+    check();
+});
 async function run(record) {
     [W, H] = $('size').value.split('x').map(Number);
     const L = legs();
@@ -663,11 +774,10 @@ async function run(record) {
     $('go').disabled = $('pre').disabled = true;
     busy = $('lang').disabled = true; // 錄製中不能切換語言，影片文字才會一致
     round++; // 停止背景預抓，下載中的圖磚會沿用
-    closePlayer();
-    $('c').hidden = false;
+    awake();
+    showVideo(false);
     $('c').width = W;
     $('c').height = H;
-    $('dl').hidden = $('share').hidden = true;
     say('shareMsg', '');
     // 錄製時收起所有設定，結束後再顯示
     const menus = document.querySelectorAll('details');
@@ -676,7 +786,7 @@ async function run(record) {
     menus.forEach(d => d.open = false); // 收合設定與底部留白，畫面才會停在影片
     progress(0, '準備中');
     toBottom();
-    let audio, ac;
+    let audio, ac, hold, left = false;
     try {
         const T = timeline(L), file = $('music').files[0];
         if (record && file) {
@@ -689,12 +799,21 @@ async function run(record) {
         const q = tileUrls(T, end);
         say('msg', '載入地圖中');
         await loadAll(q, n => progress(n / q.length, record ? '地圖 {0}/{1}，接著錄影約 {2} 秒' : '地圖 {0}/{1}，接著預覽約 {2} 秒', n, q.length, Math.ceil(end)));
+        // 連線偶爾會中途斷掉，剩下的圖磚一次全部失敗；等一下再補抓，最多兩次
+        for (const rest of [1000, 3000]) {
+            const again = q.filter(u => !tiles.has(u));
+            if (!again.length)
+                break;
+            await new Promise(r => setTimeout(r, rest));
+            await loadAll(again);
+        }
         const missing = q.filter(u => !tiles.has(u)).length;
         await marble.decode();
         await document.fonts.load('40px Cubic', document.body.innerText + $('title').value + L.map(l => l.a + l.b).join('') + t('{0} 年', '') + t('累計 {0} km', '') + t('共飛了 {0} 段', ''));
         say('msg', (record ? '錄製中，請停留在這個畫面' : '預覽中') + (missing ? '（{0} 張地圖沒載到，部分會較模糊）' : ''), missing);
         draw(L, T.at(0), 0);
         toBottom();
+        await visible(); // 下載地圖時離開了，就等回來再開始
         let rec, type, parts = [];
         if (record) {
             const stream = $('c').captureStream(30);
@@ -711,8 +830,11 @@ async function run(record) {
             rec.start();
         }
         const t0 = performance.now();
+        hold = holdWhenHidden(rec, ac, () => { left = true; say('msg', record ? '剛才離開了畫面，已從中斷的地方接著錄' : '預覽中'); });
         await new Promise(done => (function frame(now) {
-            const sec = Math.max(0, (now - t0) / 1000);
+            if (hold.away())
+                return requestAnimationFrame(frame);
+            const sec = Math.max(0, (now - t0 - hold.lost()) / 1000);
             draw(L, T.at(Math.min(sec, end)), sec);
             const p = Math.min(1, sec / end);
             progress(p, '{0}%　剩下約 {1} 秒', Math.floor(p * 100), Math.max(0, Math.ceil(end - sec)));
@@ -723,20 +845,23 @@ async function run(record) {
             const video = new File(parts, `travel-${$('year').value}.${type.includes('mp4') ? 'mp4' : 'webm'}`, { type });
             $('dl').href = URL.createObjectURL(video);
             $('dl').download = video.name;
-            $('dl').hidden = false;
             openPlayer($('dl').href);
             // 瀏覽器能分享影片檔才顯示分享按鈕
-            $('share').hidden = !navigator.canShare?.({ files: [video] });
+            canShare = !!navigator.canShare?.({ files: [video] });
             $('share').onclick = () => shareVideo(video);
         }
-        say('msg', record ? '完成，可以直接播放或暫停' : '預覽結束');
+        const kept = showVideo(true);
+        say('msg', !record ? kept ? '預覽結束，下面是之前做好的影片' : '預覽結束' : left ? '完成，但中途離開過畫面，請播放一次確認' : '完成，可以直接播放或暫停');
         progress(1, '100%');
     }
     catch (e) {
         say('msg', '製作失敗：{0}', e.message);
+        showVideo(true); // 之前做好的影片還在
     }
+    hold?.end();
     ac?.close();
     busy = $('lang').disabled = false;
+    lock?.release();
     prefetch();
     menus.forEach(d => d.hidden = false);
     if (record)
