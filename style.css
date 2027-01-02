@@ -41,8 +41,7 @@ input[type=color]{height:38px}
 @media(max-width:480px){.del{order:0;margin-left:auto}}
 #sort{display:block;margin:12px 0 0 auto;padding:6px 10px;font-size:1rem;background:none;color:#fcee0a;border:2px solid #666;clip-path:none}
 #shareMsg{margin:4px 0;line-height:1.5}
-body{min-height:100vh;min-height:100dvh}
-footer{position:sticky;top:100vh;padding:16px 0 4px}
+footer{margin-top:auto;padding:16px 0 4px}
 #lang{display:inline-grid;grid-template-columns:1fr 1fr;width:150px;margin:0;padding:0;font-size:1rem;background:#26292f;color:#fcee0a;border:2px solid #fcee0a;clip-path:none}
 #lang span{padding:9px 0}
 #lang[aria-checked=false] span:first-child,#lang[aria-checked=true] span:last-child{background:#fcee0a;color:#1b1d21}
@@ -89,4 +88,31 @@ html,body{overflow-x:clip}
 .guide ol{margin:0;padding:0 14px 12px 34px;line-height:1.8}
 h2{font-size:1.05rem;font-weight:400;color:#fcee0a;margin:22px 0 10px}
 details{scroll-margin-top:8px}
-body:has(details[open]:not([hidden])){padding-bottom:80vh}
+#s3:has(details[open]:not([hidden])){padding-bottom:80vh}
+/* 分步驟捲動：每一步佔滿一個畫面，比畫面長的步驟可以自由捲動 */
+html{--bar:48px;scroll-snap-type:y mandatory;scroll-behavior:smooth;scroll-padding-top:var(--bar)}
+html.free{scroll-snap-type:none}
+body{padding-top:0;padding-bottom:0}
+section{display:flex;flex-direction:column;min-height:calc(100vh - var(--bar));min-height:calc(100svh - var(--bar));padding:8px 0 16px;scroll-snap-align:start;scroll-snap-stop:always}
+#s0{min-height:100vh;min-height:100svh}
+#s0 h1{margin:4px 0 8px}
+#s0 .sky{flex:none}
+#s0 p{margin:8px 0}
+#demo{flex:1 1 0;height:0;min-height:220px;width:auto;max-height:none;max-width:100%;align-self:center;aspect-ratio:9/16;object-fit:contain;border:2px solid #fcee0a}
+#s1,#s2{justify-content:center}
+#s1 h2,#s2 h2,#s3 h2{font-size:1.35rem}
+.next{align-self:center;margin:20px 0 0;padding:12px 28px;font-size:1.15rem;background:#fcee0a;color:#1b1d21;text-decoration:none;clip-path:polygon(12px 0,100% 0,100% 65%,calc(100% - 12px) 100%,0 100%,0 35%)}
+#s0 .next{margin-top:4px}
+.skip,.need a{color:#fcee0a}
+.skip{align-self:center;padding:10px}
+.need{margin:0 0 8px}
+.loaded .need,body:not(.loaded) #s2 .next{display:none}
+#fileMsg{margin:0;line-height:1.5}
+#s3 canvas,#s3 video{align-self:center;max-height:70vh}
+.out{text-align:center}
+#steps{position:fixed;z-index:10;top:0;left:0;right:0;height:var(--bar);display:grid;grid-template-columns:repeat(3,minmax(0,180px));justify-content:center;background:#1b1d21;border-bottom:2px solid #fcee0a;transition:translate .2s}
+#steps a{display:grid;place-items:center;color:#fcee0a;text-decoration:none}
+#steps a[aria-current]{background:#fcee0a;color:#1b1d21}
+#steps a:focus-visible{outline-offset:-5px}
+body:not([data-step]) #steps:not(:focus-within),body[data-step=s0] #steps:not(:focus-within){translate:0 -100%;visibility:hidden}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#steps{transition:none}}

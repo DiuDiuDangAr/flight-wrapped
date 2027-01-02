@@ -237,6 +237,7 @@ function grip(f, box) {
         b.setPointerCapture(e.pointerId);
         y = e.clientY;
         box.classList.add('drag');
+        document.documentElement.classList.add('free'); // 拖曳時關掉捲動吸附
         // 拖到畫面上下邊緣時自動捲動
         (function edge() {
             if (y === null)
@@ -253,7 +254,7 @@ function grip(f, box) {
         y = e.clientY;
         settle();
     } };
-    b.onlostpointercapture = () => { y = null; box.classList.remove('drag'); save(); };
+    b.onlostpointercapture = () => { y = null; box.classList.remove('drag'); document.documentElement.classList.remove('free'); save(); };
     b.onkeydown = e => {
         const near = e.key === 'ArrowUp' ? box.previousElementSibling : e.key === 'ArrowDown' ? box.nextElementSibling : null;
         if (!near)
@@ -341,6 +342,8 @@ $('year').onchange = refresh;
 document.querySelectorAll('input[type=file]').forEach((i) => i.addEventListener('change', () => { if (i.files[0])
     i.parentNode.querySelector('small').textContent = i.files[0].name; }));
 $('file').onchange = async (e) => {
+    if (!e.target.files[0])
+        return; // 取消選檔，保留目前的資料
     try {
         const j = JSON.parse(await e.target.files[0].text());
         data = j.semanticSegments || j;
@@ -351,14 +354,17 @@ $('file').onchange = async (e) => {
         fillYears();
         refresh();
         document.body.classList.add('loaded');
-        $('tut').hidden = true;
-        document.querySelectorAll('details:not(.help)').forEach(d => d.hidden = false);
+        document.querySelectorAll('details').forEach(d => d.hidden = false);
+        say('fileMsg', '檔案讀好了');
+        $('s3').scrollIntoView();
     }
     catch {
         data = null;
-        document.querySelectorAll('details:not(.help)').forEach(d => d.hidden = true);
+        document.body.classList.remove('loaded');
+        document.querySelectorAll('details').forEach(d => d.hidden = true);
         $('go').disabled = $('pre').disabled = true;
-        say('msg', '讀不懂這個檔案，請選時間軸匯出的 JSON');
+        say('msg', '');
+        say('fileMsg', '讀不懂這個檔案，請選時間軸匯出的 JSON');
     }
 };
 // 世界座標：x = 經度，y = -緯度
@@ -867,6 +873,42 @@ async function run(record) {
     if (record)
         toBottom();
     $('go').disabled = $('pre').disabled = false;
+}
+// 上方步驟列：標出目前在哪一步，第一頁不顯示
+const spy = new IntersectionObserver(seen => seen.filter(x => x.isIntersecting).forEach(x => {
+    document.body.dataset.step = x.target.id;
+    document.querySelectorAll('#steps a').forEach(a => a.hash === '#' + x.target.id ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current'));
+}), { rootMargin: '-50% 0px -49% 0px' });
+document.querySelectorAll('section').forEach(s => spy.observe(s));
+// 滑鼠滾輪一格太短，會被吸回原本那頁；已經到這一步的邊緣時，一格就換一步
+let turned = 0;
+addEventListener('wheel', e => {
+    const notch = e.deltaMode || Math.abs(e.deltaY) >= 100, now = performance.now();
+    if (!notch || e.ctrlKey || e.shiftKey || e.target.closest?.('.place ul') || document.documentElement.classList.contains('free'))
+        return;
+    const here = $(document.body.dataset.step), r = here?.getBoundingClientRect(), down = e.deltaY > 0;
+    const next = down ? here?.nextElementSibling : here?.previousElementSibling;
+    const edge = down ? r?.bottom <= innerHeight + 2 : r?.top >= -2;
+    if (now - turned < 600)
+        return e.preventDefault();
+    if (next?.tagName !== 'SECTION' || !edge)
+        return;
+    e.preventDefault();
+    turned = now;
+    next.scrollIntoView({ block: down ? 'start' : next.offsetHeight > innerHeight ? 'end' : 'start' });
+}, { passive: false });
+// 示範影片只在看得到時播放，錄影時才不會搶效能；使用者要求減少動態時改成自己按播放
+if (matchMedia('(prefers-reduced-motion:reduce)').matches)
+    $('demo').controls = true;
+else {
+    const v = $('demo'), watch = new IntersectionObserver(([x]) => {
+        if (!x.isIntersecting)
+            return v.pause();
+        // 省電模式等會擋自動播放，改放動態圖
+        v.play().catch(e => { if (e.name !== 'NotAllowedError')
+            return; watch.disconnect(); v.replaceWith(el('img', { id: 'demo', src: 'demo.webp', alt: v.ariaLabel })); });
+    });
+    watch.observe(v);
 }
 $('pre').onclick = () => run(false);
 $('go').onclick = () => run(true);
