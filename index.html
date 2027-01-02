@@ -2,6 +2,17 @@
 <html lang="zh-Hant">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>小飛機旅行日記</title>
+<meta name="description" content="把 Google 地圖的時間軸，變成你今年的飛行動畫。免安裝、免註冊，檔案不會上傳。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="小飛機旅行日記">
+<meta property="og:title" content="我今年飛去了哪裡？做一支飛行動畫">
+<meta property="og:description" content="把 Google 地圖的時間軸，變成你今年的飛行動畫。免安裝、免註冊，檔案不會上傳。">
+<meta property="og:url" content="https://diudiudangar.github.io/flight-wrapped/">
+<meta property="og:image" content="https://diudiudangar.github.io/flight-wrapped/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="小飛機從台灣飛往東京、曼谷和新加坡的飛行動畫">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
@@ -9,7 +20,7 @@
 <section id="s0">
 <h1><span data-t="飛行紀錄">飛行紀錄</span></h1>
 <p>三步驟，做出你今年的飛行動畫</p>
-<video id="demo" src="demo.mp4" poster="demo.jpg" width="540" height="960" muted loop playsinline preload="metadata" aria-label="示範影片：小飛機飛過東京、曼谷和新加坡，最後顯示全部航線和統計"></video>
+<video id="demo" width="540" height="960" muted loop playsinline preload="metadata" aria-label="示範影片：小飛機飛過東京、曼谷和新加坡，最後顯示全部航線和統計"></video>
 <p class="note">示範影片 - 2倍速播放</p>
 <a class="next" href="#s1">開始 ↓</a>
 <footer><button type="button" id="lang" role="switch" aria-checked="false" aria-label="English"><span>中文</span><span>EN</span></button></footer>
@@ -30,6 +41,7 @@
 <label class="file"><input type="file" id="file" accept=".json"><b>[ 上傳檔案 ]</b><small></small></label>
 <p class="note">檔案只在你的瀏覽器裡處理，不會上傳。<br>地圖從 EOX 下載，對方會知道載入的區域。</p>
 <p id="fileMsg" role="status"></p>
+<div class="try"><p>沒有檔案也能玩</p><div class="cards"><button type="button" class="alt" id="sample">用範例試試</button><button type="button" class="alt" id="manual">自己輸入行程</button></div></div>
 <a class="next" href="#s3">下一步：調整與製作 ↓</a>
 </section>
 <section id="s3">

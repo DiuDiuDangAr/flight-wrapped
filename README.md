@@ -13,7 +13,7 @@
 1. **匯出時間軸**
    - **iPhone**：Google 地圖 App → 大頭貼 → 設定 → 個人內容 → 匯出時間軸資料
    - **Android**：手機的「設定」→ 位置 → 定位服務 → 時間軸 → 匯出時間軸資料
-2. **上傳匯出的 JSON 檔**，網頁會自動找出你的飛行紀錄。
+2. **上傳匯出的 JSON 檔**，網頁會自動找出你的飛行紀錄。沒有檔案的話，可以先用範例試試，或自己輸入行程。
 3. **按「開始製作」**，錄製時請停留在畫面上。完成後可以播放、下載或分享。
 
 沒記錄到的航班可以在「行程設定」自己新增，也能改地名、調整順序。
@@ -23,7 +23,7 @@
 - 直式 9:16、方形 1:1、橫式 16:9
 - 飛行和停留的秒數、飛機和航線的顏色、暗色地圖、背景音樂
 - 結尾的統計和城市名稱，預設開啟，可以在「參數設定」關閉
-- 中文或英文介面，切換按鈕在網頁最下方
+- 中文或英文介面，切換按鈕在首頁最下方
 
 ## 隱私
 
@@ -51,4 +51,4 @@ python3 -m http.server 8000
 
 ---
 
-**English:** Turn your Google Maps Timeline export into a video of your year of flights. [Open the page](https://diudiudangar.github.io/flight-wrapped/), switch to **EN** at the bottom, choose your exported JSON file and press **Create video**. Your files stay in your browser.
+**English:** Turn your Google Maps Timeline export into a video of your year of flights. [Open the page](https://diudiudangar.github.io/flight-wrapped/), switch to **EN** at the bottom of the home page, choose your exported JSON file and press **Create video**. No file? Try the sample or enter your trips by hand. Your files stay in your browser.

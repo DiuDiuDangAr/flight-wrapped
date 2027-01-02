@@ -79,7 +79,7 @@ h1 small{display:block;background:#fcee0a;color:#1b1d21;font-size:1.2rem;letter-
 html,body{overflow-x:clip}
 .help ol{margin:0;padding:0 14px 12px 34px;line-height:1.8}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.cards .card{margin:0;padding:16px 4px;font-size:1rem;background:#26292f;color:#fcee0a;border:2px solid #fcee0a;clip-path:none}
+.cards .card,.cards .alt{margin:0;padding:16px 4px;font-size:1rem;background:#26292f;color:#fcee0a;border:2px solid #fcee0a;clip-path:none}
 .cards .card[aria-expanded=true]{background:#fcee0a;color:#1b1d21}
 .guide{border:2px solid #fcee0a;text-align:left;margin-top:10px;padding-top:12px;background:#26292f}
 .guide ol{margin:0;padding:0 14px 12px 34px;line-height:1.8}
@@ -118,3 +118,7 @@ body:not([data-step]) #steps:not(:focus-within),body[data-step=s0] #steps:not(:f
 section>*{transition:opacity .25s}
 body[data-step=s0] section:not(#s0)>*,body[data-step=s1] section:not(#s1)>*,body[data-step=s2] section:not(#s2)>*,body[data-step=s3] section:not(#s3)>*{opacity:0}
 @media(prefers-reduced-motion:reduce){section>*{transition:none}}
+.try{margin-top:20px;padding-top:4px;border-top:2px dashed #555}
+.try p{margin:12px 0}
+.try button:disabled{cursor:default}
+body.own .try{display:none}

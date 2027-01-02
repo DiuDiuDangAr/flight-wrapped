@@ -26,9 +26,10 @@ const cityName = (p) => {
 const pt = s => (typeof s == 'string' ? s : s.latLng).replace(/°|geo:/g, '').split(',').map(Number);
 let data;
 const isFlight = s => /^flying$/i.test(s.activity?.topCandidate?.type);
-// 年份選單：列出有飛行的年份和今年，預設選最近有飛行的那年
+// 年份選單：列出有飛行的年份和今年，預設選最近有飛行的那年；自己輸入行程時列出最近 15 年
+let typed = false;
 function fillYears(keep) {
-    const count = new Map([[String(new Date().getFullYear()), 0]]);
+    const now = new Date().getFullYear(), count = new Map(Array.from({ length: typed ? 15 : 1 }, (_, i) => [String(now - i), 0]));
     data.filter(isFlight).forEach(s => { const y = s.startTime.slice(0, 4); count.set(y, (count.get(y) || 0) + 1); });
     const years = [...count.keys()].sort().reverse();
     $('year').replaceChildren(...years.map(y => el('option', { value: y, textContent: t('{0}（{1} 段）', y, count.get(y)) })));
@@ -297,6 +298,7 @@ function setLang(next) {
             swaps.push(() => f[k] = far ? t('{0}附近', hit.to()) : hit.to());
     }));
     lang = next;
+    showDemo();
     try {
         localStorage.setItem('lang', lang);
     }
@@ -332,31 +334,55 @@ folds.forEach(d => d.addEventListener('toggle', () => {
 $('year').onchange = refresh;
 document.querySelectorAll('input[type=file]').forEach((i) => i.addEventListener('change', () => { if (i.files[0])
     i.parentNode.querySelector('small').textContent = i.files[0].name; }));
+// 換成新的資料並前往第三步；own = 使用者自己的資料，不再顯示範例入口
+async function begin(list, own) {
+    data = list;
+    trips.clear();
+    await loadPorts();
+    fillYears();
+    refresh();
+    document.body.classList.add('loaded');
+    document.body.classList.toggle('own', own);
+    folds.forEach(d => d.hidden = false);
+    $('s3').scrollIntoView();
+}
 $('file').onchange = async (e) => {
     if (!e.target.files[0])
         return; // 取消選檔，保留目前的資料
     try {
-        const j = JSON.parse(await e.target.files[0].text());
-        data = j.semanticSegments || j;
-        if (!Array.isArray(data))
+        const j = JSON.parse(await e.target.files[0].text()), list = j.semanticSegments || j;
+        if (!Array.isArray(list))
             throw 0;
-        trips.clear();
-        await loadPorts();
-        fillYears();
-        refresh();
-        document.body.classList.add('loaded');
-        document.querySelectorAll('details').forEach(d => d.hidden = false);
+        typed = false;
+        await begin(list, true);
         say('fileMsg', '檔案讀好了');
-        $('s3').scrollIntoView();
     }
     catch {
         data = null;
-        document.body.classList.remove('loaded');
-        document.querySelectorAll('details').forEach(d => d.hidden = true);
+        document.body.classList.remove('loaded', 'own');
+        folds.forEach(d => d.hidden = true);
         $('go').disabled = $('pre').disabled = true;
         say('msg', '');
         say('fileMsg', '讀不懂這個檔案，請選時間軸匯出的 JSON');
     }
+};
+// 沒有檔案：載入範例，或從空白開始自己輸入
+$('sample').onclick = async () => {
+    const at = { TPE: [25.08, 121.23], NRT: [35.77, 140.39], BKK: [13.68, 100.75], SIN: [1.35, 103.99] }, y = new Date().getFullYear() - 1;
+    typed = false;
+    say('fileMsg', '');
+    await begin([['TPE', 'NRT', '03-01'], ['NRT', 'TPE', '03-06'], ['TPE', 'BKK', '07-10'], ['BKK', 'TPE', '07-15'], ['TPE', 'SIN', '11-02'], ['SIN', 'TPE', '11-08']].map(([a, b, d]) => ({
+        startTime: `${y}-${d}T09:00:00`, activity: { start: at[a].join(), end: at[b].join(), topCandidate: { type: 'flying' } }
+    })), false);
+    say('msg', '這是範例行程，按「預覽前 5 秒」看看效果');
+};
+$('manual').onclick = async () => {
+    typed = true;
+    say('fileMsg', '');
+    await begin([], true);
+    say('msg', '選好年份，輸入去過的地方，再按「開始製作」');
+    folds[0].open = true;
+    $('add').click();
 };
 // 世界座標：x = 經度，y = -緯度
 function progress(p, ...label) {
@@ -761,6 +787,8 @@ const visible = () => new Promise(done => {
     document.addEventListener('visibilitychange', check);
     check();
 });
+// 錄製中不能切換語言或換資料，影片內容才會一致
+const lockInputs = on => ['lang', 'file', 'sample', 'manual'].forEach(id => $(id).disabled = on);
 async function run(record) {
     [W, H] = $('size').value.split('x').map(Number);
     const L = legs();
@@ -769,7 +797,8 @@ async function run(record) {
     if (record && !window.MediaRecorder)
         return say('msg', '這個瀏覽器不能錄影，請用 Chrome 或 Safari');
     $('go').disabled = $('pre').disabled = true;
-    busy = $('lang').disabled = true; // 錄製中不能切換語言，影片文字才會一致
+    busy = true;
+    lockInputs(true);
     round++; // 停止背景預抓，下載中的圖磚會沿用
     awake();
     showVideo(false);
@@ -857,7 +886,8 @@ async function run(record) {
     }
     hold?.end();
     ac?.close();
-    busy = $('lang').disabled = false;
+    busy = false;
+    lockInputs(false);
     lock?.release();
     prefetch();
     menus.forEach(d => d.hidden = false);
@@ -888,18 +918,34 @@ addEventListener('wheel', e => {
     turned = now;
     next.scrollIntoView({ block: down ? 'start' : next.offsetHeight > innerHeight ? 'end' : 'start' });
 }, { passive: false });
-// 示範影片只在看得到時播放，錄影時才不會搶效能；使用者要求減少動態時改成自己按播放
-if (matchMedia('(prefers-reduced-motion:reduce)').matches)
-    $('demo').controls = true;
-else {
-    const v = $('demo'), watch = new IntersectionObserver(([x]) => {
-        if (!x.isIntersecting)
-            return v.pause();
-        // 省電模式等會擋自動播放，改放動態圖
-        v.play().catch(e => { if (e.name !== 'NotAllowedError')
-            return; watch.disconnect(); v.replaceWith(el('img', { id: 'demo', src: 'demo.webp', alt: v.ariaLabel })); });
-    });
-    watch.observe(v);
+// 示範影片依語言切換，只在看得到時播放，錄影時才不會搶效能；使用者要求減少動態時改成自己按播放
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let demoSeen = false;
+function showDemo() {
+    const name = lang === 'en' ? 'demo-en' : 'demo', d = $('demo');
+    if (d.tagName === 'IMG') {
+        d.src = name + '.webp';
+        d.alt = t('示範影片：小飛機飛過東京、曼谷和新加坡，最後顯示全部航線和統計');
+        return;
+    }
+    d.poster = name + '.jpg';
+    d.src = name + '.mp4';
+    playDemo();
 }
+function playDemo() {
+    const d = $('demo');
+    if (calm || d.tagName === 'IMG')
+        return;
+    if (!demoSeen)
+        return d.pause();
+    // 省電模式等會擋自動播放，改放動態圖
+    d.play().catch(e => { if (e.name === 'NotAllowedError' && d.isConnected) {
+        d.replaceWith(el('img', { id: 'demo' }));
+        showDemo();
+    } });
+}
+$('demo').controls = calm;
+new IntersectionObserver(([x]) => { demoSeen = x.isIntersecting; playDemo(); }).observe($('demo'));
+showDemo();
 $('pre').onclick = () => run(false);
 $('go').onclick = () => run(true);
