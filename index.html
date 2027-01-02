@@ -8,12 +8,11 @@
 <nav id="steps" aria-label="步驟"><a href="#s1">1 看教學</a><a href="#s2">2 上傳</a><a href="#s3">3 製作</a></nav>
 <section id="s0">
 <h1><span data-t="飛行紀錄">飛行紀錄</span></h1>
-<div class="sky" aria-hidden="true"><svg viewBox="0 0 14 11" shape-rendering="crispEdges"><path fill="#fcee0a" d="M4 0h2v1h1v1h1v2h-2V3H5V2H4zM4 11h2v-1h1V9h1V7H6v1H5v1H4zM0 2h1v1h1v2H1V4H0zM0 9h1V8h1V6H1v1H0z"/><path fill="#fff" d="M0 5h13v1H0z"/></svg></div>
 <p>三步驟，做出你今年的飛行動畫</p>
 <video id="demo" src="demo.mp4" poster="demo.jpg" width="540" height="960" muted loop playsinline preload="metadata" aria-label="示範影片：小飛機飛過東京、曼谷和新加坡，最後顯示全部航線和統計"></video>
-<p class="note">示範影片：虛構行程，2 倍速播放</p>
+<p class="note">示範影片 - 2倍速播放</p>
 <a class="next" href="#s1">開始 ↓</a>
-<a class="skip" href="#s2">已經有檔案了，直接上傳</a>
+<footer><button type="button" id="lang" role="switch" aria-checked="false" aria-label="English"><span>中文</span><span>EN</span></button></footer>
 </section>
 <section id="s1">
 <h2>1. 手機匯出移動紀錄</h2>
@@ -78,7 +77,6 @@
 <label class="file"><input type="file" id="music" accept="audio/*"><b>[ 背景音樂 ]</b><small>點這裡選音檔（可略過）</small></label></fieldset></details>
 <canvas id="c" width="1080" height="1920" hidden></canvas><video id="player" controls playsinline preload="metadata" aria-label="完成的影片" hidden></video><div class="out"><a id="dl" hidden>下載影片</a><button type="button" id="share" hidden>分享影片</button></div>
 <p id="shareMsg" role="status"></p>
-<footer><button type="button" id="lang" role="switch" aria-checked="false" aria-label="English"><span>中文</span><span>EN</span></button></footer>
 </section>
 <script src="i18n.js"></script>
 <script src="app.js"></script>

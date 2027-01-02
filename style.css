@@ -41,7 +41,7 @@ input[type=color]{height:38px}
 @media(max-width:480px){.del{order:0;margin-left:auto}}
 #sort{display:block;margin:12px 0 0 auto;padding:6px 10px;font-size:1rem;background:none;color:#fcee0a;border:2px solid #666;clip-path:none}
 #shareMsg{margin:4px 0;line-height:1.5}
-footer{margin-top:auto;padding:16px 0 4px}
+footer{padding:14px 0 0}
 #lang{display:inline-grid;grid-template-columns:1fr 1fr;width:150px;margin:0;padding:0;font-size:1rem;background:#26292f;color:#fcee0a;border:2px solid #fcee0a;clip-path:none}
 #lang span{padding:9px 0}
 #lang[aria-checked=false] span:first-child,#lang[aria-checked=true] span:last-child{background:#fcee0a;color:#1b1d21}
@@ -62,8 +62,6 @@ input[type=file]{position:absolute;opacity:0;width:1px!important;height:1px}
 @keyframes blink{50%{opacity:.35}}
 h1 span{animation:glitch 3.5s steps(1) infinite}
 @keyframes glitch{90%{translate:-4px;text-shadow:5px 0 #00e5ff}93%{translate:4px;text-shadow:-5px 0 #ff2a6d}96%{translate:0;text-shadow:none}}
-.sky{display:block;width:100%;height:28px;overflow:hidden;position:relative;margin-top:-6px}
-.sky svg{position:absolute;width:26px;top:2px;left:0}
 body::after{content:"";position:fixed;left:0;right:0;top:-80px;height:80px;background:linear-gradient(#0000,#fcee0a14,#0000);pointer-events:none;animation:scan 6s linear infinite}
 @keyframes scan{to{translate:0 calc(100vh + 80px)}}
 @media(prefers-reduced-motion:reduce){*,body::after{animation:none!important}}
@@ -79,7 +77,6 @@ h1 span::after{content:attr(data-t);position:absolute;inset:0;color:#fff;backgro
 @keyframes slice{86%{opacity:1;clip-path:inset(15% 0 60% 0);translate:-9px}90%{opacity:1;clip-path:inset(60% 0 12% 0);translate:9px}94%{opacity:1;clip-path:inset(38% 0 42% 0);translate:-5px}97%{opacity:0}}
 h1 small{display:block;background:#fcee0a;color:#1b1d21;font-size:1.2rem;letter-spacing:.35em;margin:6px 0 12px;padding:6px}
 html,body{overflow-x:clip}
-.sky{width:100vw;margin-left:calc(50% - 50vw)}
 .help ol{margin:0;padding:0 14px 12px 34px;line-height:1.8}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .cards .card{margin:0;padding:16px 4px;font-size:1rem;background:#26292f;color:#fcee0a;border:2px solid #fcee0a;clip-path:none}
@@ -98,15 +95,14 @@ body{padding-top:0;padding-bottom:0}
 section{display:flex;flex-direction:column;min-height:calc(var(--full) - var(--bar));padding:8px 0 calc(16px + var(--gap));scroll-snap-align:start;scroll-snap-stop:always}
 #s0{min-height:var(--full)}
 #s0 h1{margin:4px 0 8px}
-#s0 .sky{flex:none}
 #s0 p{margin:8px 0}
+#s0 .note{font-size:10px}
 #demo{flex:1 1 0;height:0;min-height:220px;width:auto;max-height:none;max-width:100%;align-self:center;aspect-ratio:9/16;object-fit:contain;border:2px solid #fcee0a}
 #s1,#s2{justify-content:center}
 #s1 h2,#s2 h2,#s3 h2{font-size:1.35rem}
 .next{align-self:center;margin:20px 0 0;padding:12px 28px;font-size:1.15rem;background:#fcee0a;color:#1b1d21;text-decoration:none;clip-path:polygon(12px 0,100% 0,100% 65%,calc(100% - 12px) 100%,0 100%,0 35%)}
 #s0 .next{margin-top:4px}
-.skip,.need a{color:#fcee0a}
-.skip{align-self:center;padding:10px}
+.need a{color:#fcee0a}
 .need{margin:0 0 8px}
 .loaded .need,body:not(.loaded) #s2 .next{display:none}
 #fileMsg{margin:0;line-height:1.5}

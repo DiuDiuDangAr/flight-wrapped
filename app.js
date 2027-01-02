@@ -314,15 +314,6 @@ function setLang(next) {
 $('title').value = t('我飛去了哪裡？');
 showLang();
 $('lang').onclick = () => setLang(lang === 'en' ? 'zh' : 'en');
-// 像素飛機左右來回，每趟速度隨機
-const jet = document.querySelector('.sky svg');
-function cruise(back) {
-    if (!jet?.animate || matchMedia('(prefers-reduced-motion:reduce)').matches)
-        return;
-    const max = jet.parentNode.clientWidth + 20, min = -70, face = `scaleX(${back ? -1 : 1})`;
-    jet.animate([{ transform: `translateX(${back ? max : min}px) ${face}` }, { transform: `translateX(${back ? min : max}px) ${face}` }], { duration: 900 + Math.random() * 3600, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => cruise(!back);
-}
-cruise(false);
 // 兩張教學卡互斥：最多只開一個
 const cards = [...document.querySelectorAll('.card')];
 cards.forEach(c => c.onclick = () => {
