@@ -22,7 +22,7 @@
 <p>三步驟，做出你今年的飛行動畫</p>
 <video id="demo" width="540" height="960" muted loop playsinline preload="metadata" aria-label="示範影片：小飛機飛過東京、曼谷和新加坡，最後顯示全部航線和統計"></video>
 <p class="note">示範影片 - 2倍速播放</p>
-<a class="next" href="#s1">開始 ↓</a>
+<a class="next" id="start" href="#s1">開始 ↓</a>
 <footer><button type="button" id="lang" role="switch" aria-checked="false" aria-label="English"><span>中文</span><span>EN</span></button></footer>
 </section>
 <section id="s1">
@@ -39,8 +39,9 @@
 <section id="s2">
 <h2>2. 上傳檔案</h2>
 <label class="file"><input type="file" id="file" accept=".json"><b>[ 上傳檔案 ]</b><small></small></label>
-<p class="note">檔案只在你的瀏覽器裡處理，不會上傳。<br>地圖從 EOX 下載，對方會知道載入的區域。</p>
+<p class="note">檔案只在你的瀏覽器裡處理，不會上傳。<br>行程會記在這個瀏覽器，下次可以接著做。<br>地圖從 EOX 下載，對方會知道載入的區域。</p>
 <p id="fileMsg" role="status"></p>
+<button type="button" id="forget">清除記住的行程</button>
 <div class="try"><p>沒有檔案也能玩</p><div class="cards"><button type="button" class="alt" id="sample">用範例試試</button><button type="button" class="alt" id="manual">自己輸入行程</button></div></div>
 <a class="next" href="#s3">下一步：調整與製作 ↓</a>
 </section>
@@ -48,6 +49,7 @@
 <h2>3. 調整、預覽、製作</h2>
 <p class="need">還沒有飛行紀錄，請先<a href="#s2">上傳檔案</a></p>
 <div class="acts"><button id="pre" disabled>預覽前 5 秒</button><button id="go" disabled>開始製作</button></div>
+<label class="len">影片長度<select id="len"><option value="0">完整</option><option value="60">60 秒</option><option value="30">30 秒</option></select></label>
 <p id="msg" role="status"></p>
 <div id="prog" hidden><div id="bar" role="progressbar" aria-label="進度"><div id="fill"></div></div><span id="eta"></span></div>
 <details hidden><summary>行程設定</summary><fieldset>

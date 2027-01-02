@@ -123,3 +123,7 @@ body[data-step=s0] section:not(#s0)>*,body[data-step=s1] section:not(#s1)>*,body
 .try p{margin:12px 0}
 .try button:disabled{cursor:default}
 body.own .try{display:none}
+#forget{align-self:center;margin:12px 0 0;padding:8px 14px;font-size:.875rem;background:none;color:#e8e8e8;border:2px solid #666;clip-path:none}
+body:not(.own) #forget{display:none}
+.len{margin:0 0 4px}
+body:not(.loaded) .len{display:none}

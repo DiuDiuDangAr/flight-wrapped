@@ -311,7 +311,9 @@ function setLang(next) {
     if (data) {
         fillYears($('year').value);
         render();
+        showLength();
     }
+    save();
 }
 $('title').value = t('我飛去了哪裡？');
 showLang();
@@ -335,35 +337,45 @@ $('year').onchange = refresh;
 document.querySelectorAll('input[type=file]').forEach((i) => i.addEventListener('change', () => { if (i.files[0])
     i.parentNode.querySelector('small').textContent = i.files[0].name; }));
 // 換成新的資料並前往第三步；own = 使用者自己的資料，不再顯示範例入口
-async function begin(list, own) {
+async function begin(list, own, kept) {
     data = list;
     trips.clear();
+    kept?.trips.forEach(([y, l]) => trips.set(y, l));
     await loadPorts();
-    fillYears();
-    refresh();
+    fillYears(kept?.year);
+    // 清掉上一份資料的預覽畫面；做好的影片會留著
+    $('prog').hidden = true;
+    if (!showVideo(true))
+        $('c').hidden = true;
     document.body.classList.add('loaded');
     document.body.classList.toggle('own', own);
     folds.forEach(d => d.hidden = false);
-    $('s3').scrollIntoView();
+    refresh();
+    if (!kept)
+        $('s3').scrollIntoView();
 }
 $('file').onchange = async (e) => {
     if (!e.target.files[0])
         return; // 取消選檔，保留目前的資料
+    let replaced = false;
     try {
         const j = JSON.parse(await e.target.files[0].text()), list = j.semanticSegments || j;
         if (!Array.isArray(list))
             throw 0;
         typed = false;
+        replaced = true;
         await begin(list, true);
         say('fileMsg', '檔案讀好了');
     }
     catch {
+        say('fileMsg', '讀不懂這個檔案，請選時間軸匯出的 JSON');
+        if (!replaced)
+            return; // 還沒換掉原本的資料，繼續保留
         data = null;
         document.body.classList.remove('loaded', 'own');
         folds.forEach(d => d.hidden = true);
         $('go').disabled = $('pre').disabled = true;
         say('msg', '');
-        say('fileMsg', '讀不懂這個檔案，請選時間軸匯出的 JSON');
     }
 };
 // 沒有檔案：載入範例，或從空白開始自己輸入
@@ -383,6 +395,81 @@ $('manual').onclick = async () => {
     say('msg', '選好年份，輸入去過的地方，再按「開始製作」');
     folds[0].open = true;
     $('add').click();
+};
+// 記住自己的行程和設定，只存在這個瀏覽器；範例不記
+const KEEP = 'flights';
+let saving, forgetting = false;
+const fields = () => [...document.querySelectorAll('#s3 > label [id], #title, #s3 fieldset > label > [id]')].filter(x => x.type !== 'file' && x.id !== 'year');
+function saveNow() {
+    clearTimeout(saving);
+    if (!data || forgetting || !document.body.classList.contains('own'))
+        return;
+    try {
+        localStorage.setItem(KEEP, JSON.stringify({
+            typed, year: $('year').value, trips: [...trips],
+            // 只留飛行紀錄需要的欄位，時間軸裡的其他移動不存
+            data: data.filter(isFlight).map(({ startTime, activity: a }) => ({ startTime, activity: { start: a.start, end: a.end, distanceMeters: a.distanceMeters, topCandidate: { type: 'flying' } } })),
+            set: Object.fromEntries(fields().map(x => [x.id, x.type === 'checkbox' ? x.checked : x.value]))
+        }));
+    }
+    catch { } // 無痕模式或空間不足時不記，不影響使用
+}
+function save() {
+    clearTimeout(saving);
+    saving = setTimeout(saveNow, 400);
+}
+document.addEventListener('input', save);
+addEventListener('pagehide', saveNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden)
+    saveNow(); });
+(async () => {
+    let kept;
+    try {
+        kept = JSON.parse(localStorage.getItem(KEEP));
+        if (!kept)
+            return;
+        await loadPorts();
+        if (data || busy)
+            return; // 等待時使用者已經選了別的
+        fields().forEach(x => { const v = kept.set[x.id]; if (v !== undefined)
+            x.type === 'checkbox' ? x.checked = v : x.value = v; });
+        typed = kept.typed;
+        await begin(kept.data, true, kept);
+        say('fileMsg', '已經接回上次的行程');
+        $('start').hash = '#s3';
+        fixed.push(() => $('start').textContent = t('繼續 ↓'));
+        showLang();
+    }
+    catch {
+        // 存的內容壞了就當作沒有
+        data = null;
+        document.body.classList.remove('loaded', 'own');
+        folds.forEach(d => d.hidden = true);
+    }
+})();
+// 按兩次才清除，避免誤觸
+let sure;
+$('forget').onclick = () => {
+    if (!sure) {
+        $('forget').textContent = t('再按一次，清除行程和設定');
+        sure = setTimeout(() => { sure = 0; $('forget').textContent = t('清除記住的行程'); }, 4000);
+        return;
+    }
+    forgetting = true;
+    try {
+        localStorage.removeItem(KEEP);
+    }
+    catch { }
+    // 瀏覽器重新載入時可能還原欄位，先改回預設值
+    fields().forEach(x => { if (x.type === 'checkbox')
+        x.checked = x.defaultChecked;
+    else if (x.options)
+        x.selectedIndex = Math.max(0, [...x.options].findIndex(o => o.defaultSelected));
+    else
+        x.value = x.defaultValue; });
+    history.replaceState(null, '', location.pathname);
+    scrollTo({ top: 0, behavior: 'instant' });
+    location.reload();
 };
 // 世界座標：x = 經度，y = -緯度
 function progress(p, ...label) {
@@ -461,20 +548,40 @@ function marks(L, c, top, bottom, k) {
     }
     return done;
 }
+const secs = id => Math.max(.01, V(id));
+// 依選擇的影片長度算出飛行部分的速度：結尾照原本的秒數，飛行最快加速到 4 倍，再快就看不清楚
+function pace(L, target) {
+    const parts = L.map(l => {
+        const at = km(l.to, homeAt()) <= V('hR');
+        return { at, Z: secs(at ? 'hZoom' : 'tZoom'), Ho: secs(at ? 'hHold' : 'tHold') };
+    });
+    const fly = parts.reduce((n, p) => n + secs('tIn') + secs('tFly') + p.Z + p.Ho, 0), tail = secs('tEnd') + secs('tLast');
+    const k = target && fly + tail > target ? Math.max(.25, (target - tail) / fly) : 1;
+    return { parts, k, total: fly * k + tail };
+}
+// 長度選單顯示實際秒數；本來就比較短時，不需要的選項不能選
+function showLength() {
+    const L = legs(), full = pace(L, 0).total;
+    for (const o of $('len').options) {
+        const want = +o.value, real = Math.round(pace(L, want).total);
+        o.disabled = want > 0 && full <= want;
+        o.textContent = !want ? L.length ? t('完整（約 {0} 秒）', real) : t('完整') : real > want ? t('最短約 {0} 秒', real) : t('{0} 秒', want);
+    }
+    if ($('len').selectedOptions[0].disabled)
+        $('len').value = '0';
+}
 function timeline(L) {
     const pts = L.flatMap(l => [0, .25, .5, .75, 1].map(l.at)), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     const lo = Math.min(...xs), hi = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys);
     const trip = cam([(lo + hi) / 2, (t + b) / 2], Math.min(W * .8 / Math.max(hi - lo, 5), H * .55 / Math.max(b - t, 5)));
     const end = $('end').value == 'world' ? cam([(lo + hi) / 2, 0], W / 360) : trip;
     const near = W / (V('flyKm') / 111);
-    const [I, F, E, La] = ['tIn', 'tFly', 'tEnd', 'tLast'].map(i => Math.max(.01, V(i)));
+    const [E, La] = ['tEnd', 'tLast'].map(secs), { parts, k } = pace(L, +$('len').value);
     // 每段依目的地是不是家，套用不同的鏡頭設定
-    const home = homeAt();
     let total = 0;
-    const P = L.map(l => {
-        const at = km(l.to, home) <= V('hR');
-        const Z = Math.max(.01, V(at ? 'hZoom' : 'tZoom')), Ho = Math.max(.01, V(at ? 'hHold' : 'tHold'));
-        const p = { start: total, D: I + F + Z + Ho, Z, Ho, city: W / (V(at ? 'hKm' : 'cityKm') / 111), r: V(at ? 'hRot' : 'rot') * Math.PI / 180 };
+    const I = secs('tIn') * k, F = secs('tFly') * k;
+    const P = parts.map(({ at, Z, Ho }) => {
+        const p = { start: total, D: I + F + (Z + Ho) * k, Z: Z * k, Ho: Ho * k, city: W / (V(at ? 'hKm' : 'cityKm') / 111), r: V(at ? 'hRot' : 'rot') * Math.PI / 180 };
         total += p.D;
         return p;
     });
@@ -550,6 +657,9 @@ function tileUrls(T, end) {
 // 選好檔案或改設定後，先在背景下載地圖；設定再變或開始製作時，舊的那輪就停止
 let busy = false, round = 0, wait;
 function prefetch() {
+    if (data)
+        showLength();
+    save();
     clearTimeout(wait);
     const me = ++round;
     wait = setTimeout(() => {
@@ -788,7 +898,7 @@ const visible = () => new Promise(done => {
     check();
 });
 // 錄製中不能切換語言或換資料，影片內容才會一致
-const lockInputs = on => ['lang', 'file', 'sample', 'manual'].forEach(id => $(id).disabled = on);
+const lockInputs = on => ['lang', 'file', 'sample', 'manual', 'len', 'forget'].forEach(id => $(id).disabled = on);
 async function run(record) {
     [W, H] = $('size').value.split('x').map(Number);
     const L = legs();
@@ -918,6 +1028,9 @@ addEventListener('wheel', e => {
     turned = now;
     next.scrollIntoView({ block: down ? 'start' : next.offsetHeight > innerHeight ? 'end' : 'start' });
 }, { passive: false });
+// 教學依目前的手機自動展開；新款 iPad 會自稱 Mac，用觸控點數分辨
+const phone = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? 0 : /Android/.test(navigator.userAgent) ? 1 : -1;
+cards[phone]?.click();
 // 示範影片依語言切換，只在看得到時播放，錄影時才不會搶效能；使用者要求減少動態時改成自己按播放
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let demoSeen = false;
